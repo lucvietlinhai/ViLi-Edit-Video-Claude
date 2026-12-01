@@ -1,647 +1,857 @@
-# VIDEO SKILLS KIT: cài lại toàn bộ bộ kỹ năng edit video "Clips của Thiên"
+# VIDEO SKILLS KIT: reinstall the complete "Clips của Thiên" (Thien style) video-editing skill set
 
-> **Gửi cho agent (Claude Code, Codex, Cursor…):** đây là file cài đặt. Đọc hết file, rồi **tự làm toàn bộ mục 3**
-> mà không bắt user gõ lệnh. Trả lời user bằng tiếng Việt, ngắn gọn.
-> Các khối `<!-- FILE: … -->` ở cuối file là mã nguồn và tài liệu cần tạo lại **nguyên văn**.
+> **For the agent (Claude Code, Codex, Cursor…):** this is an install file. Read all of it, then **do all of section 3
+> yourself** without asking the user to type commands. **Reply to the user in Vietnamese**, briefly.
+> The `<!-- FILE: … -->` blocks at the end are source code and docs to recreate **verbatim**.
+> Terms used here are defined in the embedded `vedit/house/GLOSSARY.md`.
 >
-> Đóng gói ngày 2026-12-01 từ máy gốc (Windows 10, Claude Code). Kit này tự tạo lại được bằng
+> Packed on 2026-12-01 from the original machine (Windows 10, Claude Code). Regenerate with
 > `python ~/.claude/skills/vedit/house/make_kit.py`.
+>
+> **Licence:** the house files and the Thien style guide are © 2026 Lục Việt Linh, MIT licence
+> (`vedit/house/LICENSE`, embedded below). Third-party skills keep their own licences.
 
-## 1. Kit này gồm gì
+## 1. What the kit contains
 
-| Thành phần | Nguồn | Vai trò |
+| Component | Source | Role |
 |---|---|---|
-| **vedit** (skill gốc) | `https://github.com/onetwothird/vedit` @ `605a3a99ddd138c1a7cab28f20ead216d5a77a6a` | Bộ dựng video bằng EDL và ffmpeg: whisper, cắt, phụ đề ASS, overlay, nhạc |
-| **vedit/house** (tự viết) | nhúng trong file này | Quy trình và style "Clips của Thiên": `pipeline.py`, `layout.py` (chống chữ chồng/đè mặt), `qa.py` (kiểm tra trên khung hình thật), `sfxlib.py` (29 âm thanh tự tổng hợp), `polish.py`, `gfx.py`, `lofi.py`, PLAYBOOK, template, ví dụ |
-| **vedit/styles/thien-talking-head-vn.md** (tự viết) | nhúng | Style guide phân tích từ video mẫu |
-| **vedit-local.patch** (tự viết) | nhúng | Vá `scripts/captions.py`, `edl.py`, `render.py`. Text overlay nhận thêm font/xy/pop/outline/shadow/fade/layer, image overlay nhận xy/pop, transition `whip` có thêm `after_clips` |
-| **effects** | `https://github.com/Vibha-Ramprakash/claude-video-effects` @ `60840acc7e126a5e34068276a23e912ec4c8c34c` | 51 hiệu ứng bám mặt (YuNet + MediaPipe): orbit, spotlight, liquid-glass-graph, lean-in, checklist… |
-| **mrtkeyword** | `https://github.com/Phucanh-MRT/mrtkeyword` @ `6b5da2607dbf4686a9cd52f56d712c079fe33f0c` | Dựng tự động A→Z bằng Remotion, 62 hiệu ứng "keyword", phụ đề, SFX, ảnh bìa, caption |
-| **agent-desktop** | npm `agent-desktop@1.3.1` + skill từ `https://github.com/vercel-labs/agent-desktop` @ `ce2ddf07226346818de2a1c6bae9869cfad142df` | Điều khiển app desktop (CapCut, Explorer, hộp thoại) qua cây accessibility: JSON + ref, không cần ảnh chụp |
+| **vedit** (base skill, MIT, Angelito P. Decatoria III) | `https://github.com/onetwothird/vedit` @ `605a3a99ddd138c1a7cab28f20ead216d5a77a6a` | EDL + ffmpeg video editor: Whisper, cuts, ASS captions, overlays, music |
+| **vedit/house** (own work, MIT, Lục Việt Linh) | embedded in this file | The Thien-style process: `pipeline.py`, `layout.py` (layout guard: no overlapping text / text on faces), `qa.py` (checks real output frames), `sfxlib.py` (29 synthesized sounds), `polish.py`, `gfx.py`, `lofi.py`, PLAYBOOK, GLOSSARY, template, example |
+| **vedit/styles/thien-talking-head-vn.md** (own work, MIT, Lục Việt Linh) | embedded | Style guide analysed from the reference video |
+| **vedit-local.patch** (own work) | embedded | Patches `scripts/captions.py`, `edl.py`, `render.py`: text overlays gain font/xy/pop/outline/shadow/fade/layer, image overlays gain xy/pop, the `whip` transition gains `after_clips` |
+| **effects** | `https://github.com/Vibha-Ramprakash/claude-video-effects` @ `60840acc7e126a5e34068276a23e912ec4c8c34c` | 51 face-tracking effects (YuNet + MediaPipe): orbit, spotlight, liquid-glass-graph, lean-in, checklist… |
+| **mrtkeyword** | `https://github.com/Phucanh-MRT/mrtkeyword` @ `6b5da2607dbf4686a9cd52f56d712c079fe33f0c` | Automatic A→Z editing with Remotion, 62 keyword effects, captions, SFX, cover image, post caption |
+| **agent-desktop** | npm `agent-desktop@1.3.1` + skill from `https://github.com/vercel-labs/agent-desktop` @ `ce2ddf07226346818de2a1c6bae9869cfad142df` | Drives desktop apps (CapCut, Explorer, dialogs) through the accessibility tree: JSON + refs instead of screenshots |
 
-Chỉ clone đúng 4 nguồn trên. Trước khi chạy mã của repo, đọc nhanh để chắc nó không gửi dữ liệu ra ngoài.
-Ở bản đã kiểm, cả 3 repo video chỉ gọi ffmpeg/ffprobe, Whisper, Remotion trên máy; mạng chỉ dùng lúc cài để tải thư viện và model.
+Clone only these four sources. Before running a repo's code, skim it to make sure it sends no data out.
+In the checked versions the three video repos only call ffmpeg/ffprobe, Whisper and Remotion locally; the network is
+used only at install time to download libraries and models.
 
-## 2. Sở thích của user (áp dụng mặc định, không hỏi lại)
+## 2. User preferences (apply by default, do not ask again)
 
-- **Video:** dọc **9:16, 1080×1920, 30fps**, khung luôn bám người nói.
-- **Độ dài:** **1–2 phút** (mục tiêu 90–100 s). Chỉ lấy nội dung hay nhất, kể thành chuyện, mở đầu bằng **hook**.
-- **Dung lượng nhỏ mà vẫn đẹp:** H.264 CRF 21, preset slow, khoảng 6 Mbps.
-- **Tiếng Việt:** whisper `--language vi`, model `large-v3-turbo` (nhanh và đúng hơn `medium` trên CPU). Sửa chính tả phụ đề, nhất là tên riêng.
-- **Duyệt:** **không cần bản nháp**. Agent tự kiểm bằng contact sheet rồi xuất bản cuối luôn.
-- **Thư mục:** thành phẩm vào thư mục OUT riêng (máy gốc: `E:\Claude Edit Video`), đặt tên `<Ten>_9x16.mp4` kèm `.srt`. Không đụng các file khác trong OUT.
-- **Dọn dẹp:** làm xong thì báo đường dẫn, độ dài trước/sau, dung lượng, các phần đã chọn. Có video kết quả + QA PASS thì **tự xoá thư mục làm việc** bằng `pipeline.py done WORK` (không hỏi lại).
-- **Chọn skill trước khi làm (Bước 0 trong PLAYBOOK):** liệt kê skill đang có, chọn **bộ nhỏ nhất** hợp với yêu cầu, báo user 1–2 dòng "dùng gì, không dùng gì", rồi làm luôn.
-  - Không đem mọi skill vào dùng.
-  - Mặc định: chỉ pipeline "Clips của Thiên" (vedit).
-  - `effects`, `mrtkeyword`, `polish.py` (bản `_Motion`), CapCut/`agent-desktop` chỉ dùng khi user yêu cầu hoặc gọi tên.
-- **CapCut:** chỉ dùng khi user yêu cầu. Điều khiển bằng `agent-desktop`, phần không có ref mới dùng computer use (ảnh chụp), vì cách này chậm và tốn token. Không mua mục Pro, bỏ tick đồng bộ cloud, không chia sẻ lên mạng.
+- **Video:** vertical **9:16, 1080×1920, 30 fps**, framing follows the speaker.
+- **Length:** **1–2 min** (target 90–100 s). Only the best content, told as a story, starting with a **hook**.
+- **Small file, still good-looking:** H.264 CRF 21, preset slow, ~6 Mbps.
+- **Vietnamese:** Whisper `--language vi`, model `large-v3-turbo` (faster and more accurate than `medium` on CPU).
+  Fix caption spelling, especially names.
+- **Review:** **no draft review**. The agent checks with contact sheets and exports the final directly.
+- **Folders:** finished videos go to their own OUT folder (original machine: `E:\AI Builder\Claude Edit Video`), named
+  `<Name>_9x16.mp4` with a `.srt`. Never touch other files in OUT.
+- **Clean-up:** when done, report the path, length before/after, file size and what was chosen. Once the final video
+  exists and QA passed, **delete the work folder** with `pipeline.py done WORK` (do not ask).
+- **Choose skills before working (Step 0 in the PLAYBOOK):** list the installed skills, pick the **smallest set** that
+  fits the request, tell the user in 1–2 lines what is used and not used, then start.
+  - Do not bring every skill in.
+  - Default: only the Thien-style pipeline (vedit).
+  - `effects`, `mrtkeyword`, `polish.py` (`_Motion` variant), CapCut/`agent-desktop` only when the user asks or names them.
+- **CapCut:** only when the user asks. Drive it with `agent-desktop`; use screenshot computer use only where there are no
+  refs, because it is slow and token-heavy. Never buy Pro items, untick cloud sync, never share online.
+- **Language:** reply in Vietnamese; docs and code comments are in English.
 
-## 3. Các bước cài (agent tự làm)
+## 3. Install steps (the agent does them)
 
-### 3.0 Chọn thư mục và kiểm tra máy
-- Gọi `SK` là thư mục skills của công cụ:
+### 3.0 Choose folders and check the machine
+- Let `SK` be the agent's skills folder:
   - Claude Code: `~/.claude/skills`;
   - Codex: `~/.agents/skills`;
-  - công cụ khác: một thư mục cố định, rồi trỏ hướng dẫn của công cụ tới các `SKILL.md`.
-- Chọn 3 thư mục, ưu tiên ổ còn nhiều chỗ (cần khoảng 10 GB):
-  - `MODELS` cho model và venv (máy gốc: `E:/vedit-models`);
-  - `WORK` cho file làm việc (máy gốc: `E:/vedit-work`);
-  - `OUT` cho thành phẩm (máy gốc: `E:/Claude Edit Video`).
-  - Không rõ thì hỏi user **một câu**: muốn lưu video thành phẩm ở đâu.
-- Đặt biến môi trường lâu dài (Windows: `setx`; Mac/Linux: `~/.zshrc` hoặc `~/.bashrc`):
+  - other tools: a fixed folder, then point the tool's instructions at each `SKILL.md`.
+- Choose three folders, preferring the drive with the most free space (~10 GB needed):
+  - `MODELS` for models and venvs (original machine: `E:/vedit-models`);
+  - `WORK` for work folders (original machine: `E:/vedit-work`);
+  - `OUT` for finished videos (original machine: `E:/AI Builder/Claude Edit Video`).
+  - If unclear, ask the user **one question**: where should finished videos be saved.
+- Set persistent environment variables (Windows: `setx`; Mac/Linux: `~/.zshrc` or `~/.bashrc`):
   `VEDIT_MODELS=MODELS`, `VEDIT_WORK=WORK`, `VEDIT_OUT=OUT`, `PYTHONUTF8=1`.
-  - Nếu ổ hệ thống đầy, khi chạy lệnh nặng đặt thêm `TMP=TEMP=WORK/tmp`, `HF_HOME=MODELS/hf`, `PIP_CACHE_DIR=MODELS/pip-cache`, `npm_config_cache=MODELS/npm-cache`.
-  - Emoji trên Mac/Linux: đặt `VEDIT_EMOJI_FONT` (Mac: `/System/Library/Fonts/Apple Color Emoji.ttc`).
-- Phần mềm cần có (thiếu thì tự cài):
+  - If the system drive is full, also set for heavy commands `TMP=TEMP=WORK/tmp`, `HF_HOME=MODELS/hf`,
+    `PIP_CACHE_DIR=MODELS/pip-cache`, `npm_config_cache=MODELS/npm-cache`.
+  - Emoji on Mac/Linux: set `VEDIT_EMOJI_FONT` (Mac: `/System/Library/Fonts/Apple Color Emoji.ttc`).
+- Required software (install if missing):
   - Windows: `winget install Gyan.FFmpeg Git.Git Python.Python.3.11 OpenJS.NodeJS.LTS`;
   - Mac: `brew install ffmpeg git python@3.11 node`.
-  - Cần Python ≥ 3.10 và Node ≥ 18. Node chỉ dùng cho mrtkeyword.
+  - Python ≥ 3.10 and Node ≥ 18 (Node is for mrtkeyword and YouTube downloads).
 
 ### 3.1 vedit + house style
 ```bash
 git clone https://github.com/onetwothird/vedit.git "$SK/vedit"
 cd "$SK/vedit" && git checkout 605a3a99ddd138c1a7cab28f20ead216d5a77a6a
-python -m pip install -e ".[all]"        # hoặc: python -m pip install -r requirements.txt
-python -m pip install "yt-dlp[default]"   # nhận link YouTube/TikTok/Facebook (pipeline.py fetch; cần Node.js cho YouTube)
+python -m pip install -e ".[all]"        # or: python -m pip install -r requirements.txt
+python -m pip install "yt-dlp[default]"   # YouTube/TikTok/Facebook links (pipeline.py fetch; YouTube needs Node.js)
 ```
-1. Tách mọi khối `<!-- FILE: vedit/... -->` ở cuối file này ra `"$SK/vedit/..."`, giữ nguyên văn. Có thể dùng script tách ở mục 5.
-2. Áp bản vá trong thư mục vedit:
-   - chạy `git apply house/vedit-local.patch`;
-   - lưu bản đã vá: `mkdir -p house/patched && cp scripts/{captions,edl,render}.py house/patched/`.
-   - Nếu `git apply` lỗi vì repo đã đổi: đọc patch và sửa tay. Patch ngắn, mỗi hunk có ghi ý định.
-3. Chèn đoạn sau vào `"$SK/vedit/SKILL.md"`, ngay dưới đoạn mở đầu (trước "## Pick the workflow"):
-   > **House style (this user):** for Vietnamese talking-head videos, follow `SKILL/styles/thien-talking-head-vn.md` (tight jump cuts with alternating zoom, Anton yellow section headers, center keyword pop-ups with icons, Montserrat white captions with yellow active word, infographic for numbers, quiet lo-fi + pop/whoosh SFX). Read it before editing; analyze with `--language vi`. **Workflow for this user's videos: follow `SKILL/house/PLAYBOOK.md`** (one `project.json` per video, run by `house/pipeline.py`: new → analyze → plan → all → check).
-4. Tải trước model whisper:
+1. Extract every `<!-- FILE: vedit/... -->` block at the end of this file to `"$SK/vedit/..."`, verbatim. The
+   extraction script is in section 5.
+2. Apply the patch inside the vedit folder:
+   - run `git apply house/vedit-local.patch`;
+   - keep the patched copies: `mkdir -p house/patched && cp scripts/{captions,edl,render}.py house/patched/`.
+   - If `git apply` fails because the repo changed: read the patch and apply it by hand. It is short; each hunk states its intent.
+3. Insert this paragraph into `"$SK/vedit/SKILL.md"`, just below the intro (before "## Pick the workflow"):
+   > **House style (this user):** for Vietnamese talking-head videos, follow `SKILL/styles/thien-talking-head-vn.md` (tight jump cuts with alternating zoom, Anton yellow section headers, center keyword pop-ups with icons, Montserrat white captions with yellow active word, infographic for numbers, quiet lo-fi + pop/whoosh SFX). Read it before editing; analyze with `--language vi`. **Workflow for this user's videos: follow `SKILL/house/PLAYBOOK.md`** (one `project.json` per video, run by `house/pipeline.py`: new → analyze → plan → all → check → done). Terms: `SKILL/house/GLOSSARY.md`.
+4. Download the Whisper model in advance:
    ```bash
    python "$SK/vedit/scripts/vedit.py" doctor
-   python -c "from faster_whisper import WhisperModel; WhisperModel('medium', device='cpu', compute_type='int8')"
+   python -c "from faster_whisper import WhisperModel; WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')"
    ```
-   Lệnh thứ hai chạy với `HF_HOME=MODELS/hf`.
-5. Mở `house/PLAYBOOK.md`, sửa mục "Lưu ý máy này" theo máy mới (ổ đĩa, thư mục, GPU).
+   Run the second command with `HF_HOME=MODELS/hf`. (If mrtkeyword is installed, its copy can be linked instead.)
+5. Open `house/PLAYBOOK.md` and update the "This machine" section for the new machine (drives, folders, GPU).
 
 ### 3.2 effects
 ```bash
 git clone https://github.com/Vibha-Ramprakash/claude-video-effects.git "$SK/effects"
 cd "$SK/effects" && git checkout 60840acc7e126a5e34068276a23e912ec4c8c34c && rm -rf .git
 ```
-- **Mac/Linux:** chạy `bash scripts/setup.sh`, chờ in ra `READY`.
+- **Mac/Linux:** run `bash scripts/setup.sh` and wait for `READY`.
 - **Windows:**
   ```bash
   python -m venv MODELS/effects-venv
   MODELS/effects-venv/Scripts/python -m pip install -r requirements.txt
   ```
-  Sau đó tạo junction: `mklink /J "%SK%\effects\.venv" "MODELS\effects-venv"`.
-- Chèn vào đầu `SKILL.md` của effects (ngay dưới tiêu đề) một mục "## This machine — read first". Mục này ghi:
-  - **chỉ dùng skill này khi Bước 0 trong PLAYBOOK chọn nó** (user gọi tên hoặc yêu cầu đúng loại việc), không tự thêm vào mọi video;
-  - đường dẫn python của venv; venv đã cài nên đừng chạy lại setup.sh;
-  - luôn `export PYTHONUTF8=1` (Windows báo lỗi cp1252 nếu thiếu);
-  - lấy thời điểm từng từ bằng transcript của vedit (`vi`/`medium`) thay vì `words.py`;
-  - **áp effects lên bản cắt sạch chưa in chữ**, chỉ 2–4 hiệu ứng cho mỗi video 1–2 phút;
-  - quy tắc chung xem `vedit/house/PLAYBOOK.md`.
+  Then create a junction: `mklink /J "%SK%\effects\.venv" "MODELS\effects-venv"`.
+- Insert a "## This machine — read first" section at the top of effects' `SKILL.md` (just below the title) saying:
+  - **use this skill only when Step 0 in the PLAYBOOK selects it** (the user names it or asks for that kind of job); never add it to every video;
+  - the venv's python path; the venv is installed, so do not re-run setup.sh;
+  - always `export PYTHONUTF8=1` (Windows raises cp1252 errors without it);
+  - take word timings from vedit's transcript (`vi`/`large-v3-turbo`) instead of `words.py`;
+  - **apply effects to the clean cut without text**, only 2–4 effects per 1–2 min video;
+  - general rules: `vedit/house/PLAYBOOK.md`.
 
 ### 3.3 mrtkeyword
 ```bash
 git clone https://github.com/Phucanh-MRT/mrtkeyword.git MODELS/mrtkeyword-pkg
 cd MODELS/mrtkeyword-pkg && git checkout 6b5da2607dbf4686a9cd52f56d712c079fe33f0c
 ```
-- **Windows, ổ hệ thống còn nhiều chỗ:** chạy `CAI-DAT.bat`. File này tự cài và tự gắn skill vào Claude Code lẫn Codex.
-- **Ổ hệ thống đầy, hoặc Mac:** làm tay như máy gốc. `SKM = MODELS/mrtkeyword-pkg/mrtkeyword`.
-  1. Tạo venv và cài thư viện:
+- **Windows with a roomy system drive:** run `CAI-DAT.bat` (Vietnamese for "install"). It installs and links the skill
+  into Claude Code and Codex.
+- **Full system drive, or Mac:** do it by hand as on the original machine. `SKM = MODELS/mrtkeyword-pkg/mrtkeyword`.
+  1. Create the venv and install libraries:
      ```bash
      python -m venv SKM/tools/.venv
      SKM/tools/.venv/Scripts/python -m pip install faster-whisper soundfile numpy "opencv-python-headless<5"
      ```
-     Mac dùng đường dẫn `bin/python` thay cho `Scripts/python`.
-  2. Cài torch:
-     - không có GPU, hoặc GPU đời cũ như GTX 10xx: `pip install torch --index-url https://download.pytorch.org/whl/cpu`;
-     - có NVIDIA đời mới: dùng index `cu126`.
-  3. Tải model tách người: tải `https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.torchscript` về `SKM/tools/models/rvm/`.
-  4. Tải Whisper: chạy `WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')` với `HF_HOME=SKM/tools/models/hf`.
-  5. Cài Remotion: trong `SKM/template` chạy `npm install --no-audit --no-fund`, rồi `npx remotion browser ensure`.
-  6. Gắn skill:
+     On Mac use `bin/python` instead of `Scripts/python`.
+  2. Install torch:
+     - no GPU, or an old GPU such as GTX 10xx: `pip install torch --index-url https://download.pytorch.org/whl/cpu`;
+     - a recent NVIDIA GPU: use the `cu126` index.
+  3. Person-matting model: download `https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.torchscript` to `SKM/tools/models/rvm/`.
+  4. Whisper: run `WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')` with `HF_HOME=SKM/tools/models/hf`.
+  5. Remotion: in `SKM/template` run `npm install --no-audit --no-fund`, then `npx remotion browser ensure`.
+  6. Link the skill:
      - Windows: `mklink /J "%SK%\mrtkeyword" "SKM"`;
      - Mac: `ln -s SKM "$SK/mrtkeyword"`.
-- Chèn vào `SKM/SKILL.md`, ngay trước "## Quy trình", mục "## Máy này — đọc trước" với các ý sau:
-  - **chỉ dùng skill này khi Bước 0 trong PLAYBOOK chọn nó** (user gọi tên hoặc yêu cầu đúng loại việc), không tự thêm vào mọi video;
-  - Đường dẫn gói, và ghi rõ đừng chạy lại `CAI-DAT.bat` nếu đã cài tay.
-  - Biến env khi chạy: `PYTHONUTF8`, `TMP`, `npm_config_cache`.
-  - Thư mục: dự án ở `OUT = WORK`; thành phẩm chép vào `OUT/<Ten>_9x16_MRT.mp4` cùng `_cover.png` và `_caption.md`.
-  - Tốc độ đo được trên CPU: nghe lời khoảng 4 phút cho 25 s đầu (kể cả nạp model); render khoảng 7× thời lượng video.
-  - Chọn đoạn hay: skill **không tự chọn**. Agent đọc transcript, chọn đoạn hay để ra 1–2 phút, rồi bỏ phần còn lại bằng `prep_input.py --remove-words a-b,c-d`. Cách khác: cắt bản 9:16 sạch bằng vedit rồi chạy với `--no-cut`.
-  - Quy tắc chung xem `vedit/house/PLAYBOOK.md`.
+- Insert into `SKM/SKILL.md`, just before "## Quy trình" (Workflow), a section "## This machine — read first" with:
+  - **use this skill only when Step 0 in the PLAYBOOK selects it** (the user names it or asks for that kind of job); never add it to every video;
+  - the package path, and that `CAI-DAT.bat` must not be re-run after a manual install;
+  - env vars when running: `PYTHONUTF8`, `TMP`, `npm_config_cache`;
+  - folders: projects in WORK; finished files copied to `OUT/<Name>_9x16_MRT.mp4` with `_cover.png` and `_caption.md`;
+  - measured CPU speed: transcription ~4 min for the first 25 s (model load included); render ~7× the video length;
+  - choosing the best parts: the skill **does not choose**. The agent reads the transcript, picks parts for 1–2 min and
+    removes the rest with `prep_input.py --remove-words a-b,c-d`. Alternative: cut a clean 9:16 with vedit and run with `--no-cut`;
+  - general rules: `vedit/house/PLAYBOOK.md`.
 
-### 3.4 agent-desktop (điều khiển CapCut và app desktop)
+### 3.4 agent-desktop (driving CapCut and desktop apps)
 ```bash
 mkdir -p MODELS/agent-desktop && cd MODELS/agent-desktop && npm install --no-audit --no-fund agent-desktop@1.3.1
 ```
-- Gói npm chứa sẵn file chạy cho mọi hệ điều hành, kèm file `.sha256`. Script postinstall chỉ tải từ GitHub release của vercel-labs và có kiểm checksum.
+- The npm package ships binaries for every OS with `.sha256` files. The postinstall script only downloads from the
+  vercel-labs GitHub release and verifies checksums.
 - Windows:
-  - chép `node_modules/agent-desktop/bin/agent-desktop-win32-x64.exe` thành `MODELS/agent-desktop/agent-desktop.exe`, kiểm sha256 khớp file `.sha256`;
-  - không cần cấp quyền.
+  - copy `node_modules/agent-desktop/bin/agent-desktop-win32-x64.exe` to `MODELS/agent-desktop/agent-desktop.exe` and
+    check the sha256 against the `.sha256` file;
+  - no permission grant needed.
 - Mac:
-  - dùng `node_modules/.bin/agent-desktop`, hoặc `brew install agent-desktop`;
-  - chạy `agent-desktop permissions --guide` để cấp quyền Accessibility (user tự bấm cấp).
-- Lấy skill:
+  - use `node_modules/.bin/agent-desktop`, or `brew install agent-desktop`;
+  - run `agent-desktop permissions --guide` to grant Accessibility (the user clicks the grant).
+- Get the skill:
   ```bash
   git clone --depth 1 https://github.com/vercel-labs/agent-desktop.git TMP/ad
   cd TMP/ad && git fetch --depth 1 origin ce2ddf07226346818de2a1c6bae9869cfad142df && git checkout ce2ddf07226346818de2a1c6bae9869cfad142df
   ```
-  Chép `skills/agent-desktop` và skill nền tảng (`skills/agent-desktop-windows`, `-macos` hoặc `-linux`) vào `$SK/`.
-  Cách khác: `agent-desktop skills get desktop` và `skills get platform` in ra hướng dẫn đúng phiên bản.
-- Chèn vào đầu `$SK/agent-desktop/SKILL.md` mục "## This machine — read first" với các ý:
-  - **chỉ dùng skill này khi Bước 0 trong PLAYBOOK chọn nó** (user gọi tên hoặc yêu cầu đúng loại việc), không tự thêm vào mọi video;
-  - đường dẫn file chạy;
-  - mặc định headless; `type`, `right-click`, `double-click` cần `--headed`, nên ưu tiên `set-value`;
-  - cửa sổ đang thu nhỏ thì chạy `restore` trước;
-  - app Electron/CEF thì thêm `--timeout-ms`; riêng CapCut 9.9 không mở cây UIA, nên agent-desktop chỉ dùng để launch/restore, còn bên trong CapCut dùng computer use;
-  - **ưu tiên agent-desktop hơn computer use bằng ảnh** cho CapCut và hộp thoại. Phần timeline/canvas không có ref thì mới dùng ảnh chụp.
-- Kiểm tra: chạy `agent-desktop status` và `agent-desktop list-windows`.
+  Copy `skills/agent-desktop` and the platform skill (`skills/agent-desktop-windows`, `-macos` or `-linux`) into `$SK/`.
+  Alternative: `agent-desktop skills get desktop` and `skills get platform` print the matching guides.
+- Insert a "## This machine — read first" section at the top of `$SK/agent-desktop/SKILL.md` with:
+  - **use this skill only when Step 0 in the PLAYBOOK selects it** (the user names it or asks for that kind of job); never add it to every video;
+  - the binary path;
+  - headless by default; `type`, `right-click`, `double-click` need `--headed`, so prefer `set-value`;
+  - a minimised window needs `restore` first;
+  - Electron/CEF apps need `--timeout-ms`; CapCut 9.9 exposes no UIA tree, so agent-desktop only launches/restores/closes
+    it and work inside CapCut uses computer use;
+  - **prefer agent-desktop over screenshot computer use** for CapCut and dialogs; use screenshots only for timeline/canvas parts without refs.
+- Check: `agent-desktop status` and `agent-desktop list-windows`.
 
-### 3.4b fast-anything (tăng tốc dự án code; không bắt buộc cho video)
-- Repo github.com/EL4CTEO/fast-anything, commit `c3e3dc5b5530ae158509b1208bafce6bc8d97643`, CLI v0.9.0.
-- Cài CLI: trong `E:/dev-tools/fast-anything` chạy `npm i @el4cteo/fast-anything@0.9.0`.
-- Chép `skills/fast-anything/SKILL.md` vào `~/.claude/skills/fast-anything/`, rồi thêm mục "This machine" ghi đường dẫn exe.
-- Rust chỉ cài khi thật sự cần port (hỏi user trước). Cài lên E: với toolchain GNU.
-- Phương pháp:
-  1. `scan` với tải thật;
-  2. sửa rẻ trước (numpy, scipy, cache…);
-  3. chứng minh kết quả giống hệt bằng cách chạy lại các lần gọi đã ghi;
-  4. báo trước/sau cho toàn app.
+### 3.4b fast-anything (speeding up code projects; optional for video)
+- Repo github.com/EL4CTEO/fast-anything, commit `53161c9c9351e90c8fff2fcd8eb2bc31b0b79ef0`, CLI v0.9.0 (newest on npm at packing time).
+- Install the CLI: in `E:/dev-tools/fast-anything` run `npm i @el4cteo/fast-anything@0.9.0`.
+- Copy `skills/fast-anything/SKILL.md` to `~/.claude/skills/fast-anything/` and add a "This machine" section with the
+  exe path and "use proactively in any project when something is slow".
+- Install Rust only when a port is really needed (ask the user first). Install it on E: with the GNU toolchain.
+- Method:
+  1. `scan` with a real workload;
+  2. cheapest fix first (numpy, scipy, caching…);
+  3. prove identical output by replaying recorded calls;
+  4. report before/after for the whole app.
 
-### 3.5 Ghi nhớ
-- Lưu sở thích ở mục 2 vào bộ nhớ lâu dài của công cụ:
-  - Claude Code: memory hoặc CLAUDE.md;
+### 3.5 Memory
+- Save the preferences in section 2 to the tool's long-term memory:
+  - Claude Code: memory or CLAUDE.md;
   - Codex: AGENTS.md.
-- Ghi kèm một dòng: "Edit video → đọc `~/.claude/skills/vedit/house/PLAYBOOK.md` trước, làm Bước 0 (chọn skill phù hợp, không dùng hết)."
+- Add one line: "Video editing → read `~/.claude/skills/vedit/house/PLAYBOOK.md` first and do Step 0 (choose the
+  fitting skills, not all of them)."
 
-### 3.6 Kiểm tra rồi báo user
-1. `python "$SK/vedit/house/pipeline.py"` in ra phần hướng dẫn.
-2. `python "$SK/vedit/house/polish.py" -h` chạy được; `python "$SK/vedit/house/sfxlib.py" --list` in ra 29 âm.
-   Font khác máy gốc thì chạy lại phép hiệu chỉnh libass (mô tả đầu `layout.py`) và sửa `ASS_EM / GLYPH_DY / GLYPH_HALF` nếu lệch.
-3. Kiểm tra effects: `PYTHONUTF8=1 <venv python> "$SK/effects/scripts/fx.py" --help`.
-4. Kiểm tra mrtkeyword: `<venv python> SKM/scripts/suggest.py -h`.
-5. Có video mẫu thì chạy thử 10–20 s mỗi skill, rồi báo user đường dẫn kết quả.
-6. Báo user: đã cài gì, ở đâu, chiếm bao nhiêu dung lượng, và lệnh nào còn lỗi (nếu có).
+### 3.6 Verify, then report to the user
+1. `python "$SK/vedit/house/pipeline.py"` prints its help.
+2. `python "$SK/vedit/house/polish.py" -h` runs; `python "$SK/vedit/house/sfxlib.py" --list` prints 29 sounds.
+   If the fonts differ from the original machine, re-run the libass calibration (described at the top of `layout.py`)
+   and adjust `ASS_EM / GLYPH_DY / GLYPH_HALF` if needed.
+3. effects: `PYTHONUTF8=1 <venv python> "$SK/effects/scripts/fx.py" --help`.
+4. mrtkeyword: `<venv python> SKM/scripts/suggest.py -h`.
+5. If a sample video is available, run 10–20 s through each skill and give the user the output paths.
+6. Tell the user (in Vietnamese): what was installed, where, how much disk it uses, and any command that still fails.
 
-## 4. Tóm tắt kỹ năng (đọc nhanh; chi tiết nằm trong PLAYBOOK và style guide bên dưới)
+## 4. Skill summary (quick read; details in the PLAYBOOK and style guide below)
 
-### 4.0 Chọn skill trước
-Xem bảng "Bước 0" ở đầu PLAYBOOK (nhúng bên dưới). Mỗi việc chỉ dùng skill cần thiết.
+### 4.0 Choose skills first
+See the "Step 0" table at the top of the PLAYBOOK (embedded below). Use only the skills each job needs.
 
-### 4.1 Quy trình mặc định cho một video quay người nói
-Chạy với `pipeline.py` theo thứ tự `new → analyze → (viết project.json) → plan → all (tự chạy qa) → check`:
-- Đọc hết transcript, chọn `ranges` theo thứ tự kể chuyện, hook đặt lên đầu, tổng khoảng 90–100 s.
-- Chia video thành `sections` (header vàng); khoảng 4–5 s lại có một `keywords`; dùng `pills` khi người nói liệt kê; dùng `cards` cho số liệu.
-- Clip nào ghi `NO FACE` thì xem frame rồi điền `crop`; cảnh cận tay bị mờ thì thêm vào `no_zoom`.
-- `plan` tự cắt tiếng ậm ừ (ờ, ừm, à đứng riêng, từ lặp) và khoảng lặng trên 0,25 s; từ cần bỏ thêm thì ghi vào `drop`.
-- `build` chạy layout guard R1–R8:
-  - mỗi lúc chỉ 1 keyword;
-  - không đè tiêu đề, phụ đề, pills hay mặt;
-  - vừa 80% bề ngang;
-  - chừa 16% đáy cho UI TikTok;
-  - âm thanh cách nhau ≥ 0,3 s.
-  Kết quả ghi ở `layout_report.txt`.
-- Mỗi keyword tự có âm minh họa theo nghĩa (tiền → cash, sức khỏe → heartbeat, rủi ro → alarm…). Âm nền ngoại cảnh khai báo trong `ambience`.
-- `qa` phải ra PASS, sau đó xem contact sheet bằng mắt: mặt không bị cắt, phụ đề đúng chính tả.
+### 4.1 Default process for one talking-head video
+Run `pipeline.py` in the order `new → analyze → (write project.json) → plan → all (runs qa) → check → done`:
+- Read the whole transcript, choose `ranges` in story order with the hook first, ~90–100 s in total.
+- Split into `sections` (yellow headers); one `keywords` entry every ~4–5 s; `pills` for spoken lists; `cards` for numbers.
+- For clips marked `NO FACE`, look at the frame and set `crop`; blurry hand close-ups go into `no_zoom`.
+- `plan` removes fillers (ờ, ừm, a lone "à", stutters) and pauses over 0.25 s; extra words to remove go in `drop`.
+- `build` runs the layout guard R1–R8:
+  - one keyword at a time;
+  - nothing over the header, captions, pills or face;
+  - fits 80 % of the width;
+  - keeps the bottom 16 % free for TikTok UI;
+  - sounds ≥ 0.3 s apart.
+  Results in `layout_report.txt`.
+- Each keyword gets a meaning SFX automatically (money → cash, health → heartbeat, risk → alarm…). Ambience is declared in `ambience`.
+- `qa` must PASS, then check the contact sheet by eye: face not cut, captions spelled right. Then `done` deletes the work folder.
 
-### 4.2 Thứ tự khi user muốn nhiều hiệu ứng
-1. Cắt bản 9:16 sạch, chưa có chữ.
-2. Thêm hiệu ứng bằng **effects** (2–4 cái).
-3. Dùng vedit thêm header, keyword, phụ đề, nhạc.
-4. Nếu user muốn: chạy `polish.py` để ra bản `_Motion`: whip ở chuyển đoạn, push-in chậm, rung khi keyword hiện, thanh tiến trình.
+### 4.2 Order when the user wants many effects
+1. Cut a clean 9:16 version without text.
+2. Add effects with **effects** (2–4).
+3. Add header, keywords, captions and music with vedit.
+4. If the user wants: `polish.py` for the `_Motion` version: whip at section changes, slow push-in, shake on keywords, progress bar.
 
-### 4.2b Video dài / link → nhiều short (phương pháp học từ AutoClip)
-- Link thì chạy `pipeline.py fetch URL Ten`.
-- Đọc transcript và làm theo 4 bước:
-  1. dàn ý phủ kín nội dung;
-  2. cắt mốc ở ranh giới tự nhiên (20–60 s mỗi short);
-  3. chấm điểm 0–1 theo 4 tiêu chí: giá trị thông tin, cảm xúc, khả năng lan truyền, trọn vẹn;
-  4. chọn 3–5 đoạn điểm cao nhất, mỗi đoạn là một project.
-- Mỗi short kèm `_publish.md`: tiêu đề bám nội dung, không giật tít, ≤ 60 ký tự; caption và hashtag; ảnh bìa.
-- App AutoClip chỉ cài khi user muốn tự bấm giao diện và có API key: `claude mcp add autoclip -- uvx autoclip-mcp`.
+### 4.2b Long video / link → several shorts (method learned from AutoClip)
+- For a link run `pipeline.py fetch URL Name`.
+- Read the transcript and follow 4 steps:
+  1. an outline that covers all content;
+  2. cut points at natural boundaries (20–60 s per short);
+  3. score 0–1 on four criteria: information value, emotion, shareability, completeness;
+  4. take the 3–5 best segments, one project each.
+- Each short gets `_publish.md`: faithful, non-clickbait titles ≤ 60 characters; caption and hashtags; thumbnail.
+- Install the AutoClip app only if the user wants its GUI and has an API key: `claude mcp add autoclip -- uvx autoclip-mcp`.
 
-### 4.3 Dùng mrtkeyword thay thế
-Dùng khi user muốn kiểu "TikTok keyword" (nền cam, Montserrat Black), hoặc chỉ có file giọng đọc. Không trộn chữ của hai hệ style trong cùng một video.
+### 4.3 mrtkeyword as the alternative
+Use it when the user wants the "TikTok keyword" look (orange background, Montserrat Black) or has only a voice file.
+Never mix the two text systems in one video.
 
-### 4.4 Thông số style Thiên
-| Thành phần | Thông số |
+### 4.4 Thien style values
+| Element | Value |
 |---|---|
-| Header | Anton 150, vàng `#FFD400` |
-| Keyword | Anton 215 (layout tự giảm nếu thiếu chỗ), vàng; xanh `#1E90FF` cho ý trái ngược; emoji 3D bên phải; ngay dưới phụ đề |
-| Phụ đề | Montserrat ExtraBold, trắng, từ đang nói tô vàng, 2–3 từ mỗi lần |
-| Zoom xen kẽ | 1.0 ↔ 1.15 |
-| Chuyển đoạn | flash trắng + whoosh + impact trầm |
-| SFX keyword | âm theo nghĩa (sfxlib), pill = bubble cao dần |
-| Nhịp | khoảng lặng ≤ 0,25 s, cắt ậm ừ |
-| Nhạc nền | lo-fi tự tổng hợp, volume 0.09, có ducking |
-| Màu | contrast 1.06, saturation 1.12 |
-| Âm lượng | −14 LUFS |
+| Header | Anton 150, yellow `#FFD400` |
+| Keyword | Anton 215 (the guard shrinks it if needed), yellow; blue `#1E90FF` for contrast; 3D emoji on the right; just below the captions |
+| Captions | Montserrat ExtraBold, white, spoken word in yellow, 2–3 words at a time |
+| Alternating zoom | 1.0 ↔ 1.15 |
+| Section change | white flash + whoosh + low impact |
+| Keyword SFX | meaning SFX (sfxlib); pills = rising bubbles |
+| Pacing | pauses ≤ 0.25 s, fillers removed |
+| Music | synthesized lo-fi, volume 0.09, ducking |
+| Colour | contrast 1.06, saturation 1.12 |
+| Loudness | −14 LUFS |
 
-## 5. Script tách file (agent chạy sau khi lưu file .md này xuống máy)
+## 5. File extraction script (run after saving this .md on the new machine)
 ```python
 import re, sys, pathlib
 md = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-root = pathlib.Path(sys.argv[2]).expanduser()          # = SK (thư mục skills)
+root = pathlib.Path(sys.argv[2]).expanduser()          # = SK (skills folder)
 for path, body in re.findall(r"(?m)^<!-- FILE: ([^\n]+?) -->\n`{5}[a-z]*\n(.*?)\n`{5}$", md, re.S):
     dst = root / path
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(body + "\n", encoding="utf-8")
     print("wrote", dst)
 ```
-Lưu script thành `extract.py` rồi chạy `python extract.py VIDEO-SKILLS-KIT.md ~/.claude/skills` **sau** khi clone vedit ở bước 3.1.
+Save it as `extract.py` and run `python extract.py VIDEO-SKILLS-KIT.md ~/.claude/skills` **after** cloning vedit in step 3.1.
 
 ---
 
-## 6. File nhúng (tạo lại nguyên văn)
+## 6. Embedded files (recreate verbatim)
 
 
 ### `vedit/house/PLAYBOOK.md`
 <!-- FILE: vedit/house/PLAYBOOK.md -->
 `````markdown
-# Playbook: edit video talking-head của user theo style "Clips của Thiên"
+# Playbook: editing this user's talking-head videos in the Thien style
 
-Quy trình chuẩn rút ra từ lần edit đầu tiên (DSCF8085 → `Ca-phe-Honey_9x16.mp4`, user chấm 98%).
-Style (màu, font, bố cục) xem `../styles/thien-talking-head-vn.md`. File này nói **làm thế nào**.
+Standard process, first derived from the first edit (DSCF8085 → `Ca-phe-Honey_9x16.mp4`, rated 98 % by the user).
+Visual spec (colours, fonts, layout): `../styles/thien-talking-head-vn.md`. This file says **how to do it**.
+Terms are defined in `GLOSSARY.md`. **Reply to the user in Vietnamese**; these docs are in English for any agent.
 
-## Bước 0: chọn skill TRƯỚC khi làm (bắt buộc, mọi việc edit video)
-Không đem mọi skill đang có vào dùng. Chọn **bộ nhỏ nhất** đáp ứng đúng yêu cầu.
-1. **Xem skill đang có**: `ls ~/.claude/skills`, đối chiếu với danh sách skill hệ thống đang báo. Skill có thể đã được thêm hoặc bớt, nên không đoán theo trí nhớ.
-2. **Đọc yêu cầu và xác định 3 điều**:
-   - đầu vào: video quay thô, file giọng, ảnh kèm kịch bản, hay video đã xuất xong;
-   - đầu ra: highlight 1–2 phút, nhiều short, chỉ cắt/phụ đề, hay làm video sẵn có sinh động hơn;
-   - user có nhắc tên skill, hiệu ứng, CapCut, hay chữ "sinh động", "nhiều hiệu ứng" không.
-3. **Chọn theo bảng**:
+## Step 0: choose skills BEFORE any work (mandatory for every video job)
+Do not bring every installed skill into the job. Choose the **smallest set** that meets the request.
+1. **List the installed skills**: `ls ~/.claude/skills`, and compare with the skill list the system reports. Skills may
+   have been added or removed; do not rely on memory.
+2. **Read the request and settle three things**:
+   - input: raw footage, a voice file, photos plus a script, or an already exported video;
+   - output: one 1–2 min highlight, several shorts, cut/subtitles only, or a livelier version of an existing video;
+   - whether the user named a skill, an effect, CapCut, or said "sinh động" (lively) / "nhiều hiệu ứng" (many effects).
+3. **Pick from the table**:
 
-| Yêu cầu | Dùng | Không dùng (trừ khi user xin) |
+| Request | Use | Do not use (unless the user asks) |
 |---|---|---|
-| Video quay người nói → video 1–2 phút (**mặc định**) | `vedit` + `house/pipeline.py` (style Thiên) | effects, mrtkeyword, polish.py, CapCut/agent-desktop |
-| Như trên, user muốn thêm hiệu ứng hoặc "sinh động hơn" | vedit pipeline + `effects` (2–4 hiệu ứng, áp lên bản cắt sạch) | mrtkeyword |
-| Video đã xuất, muốn động hơn, không dùng CapCut | `polish.py` | dựng lại từ đầu |
-| "Kiểu TikTok keyword", hiệu ứng từng câu, hoặc chỉ có file giọng đọc | `mrtkeyword` (một mình; video dài thì tự chọn ý hay để còn 1–2 phút) | chữ/header của style Thiên |
-| User nhắc CapCut hoặc một app desktop | `agent-desktop`; computer use ảnh chụp chỉ cho phần không có ref | |
-| Gọi đích danh (`/effects orbit`, `/mrtkeyword`, "dùng vedit") | đúng skill đó | phần còn lại |
-| Video dài / podcast / livestream / **link YouTube** → nhiều short | `pipeline.py fetch` (nếu là link) + quy trình "Video dài → nhiều short" bên dưới, mỗi short dựng bằng pipeline | app AutoClip (chỉ khi user muốn tự bấm và có API key) |
-| Ảnh + kịch bản, giọng AI | vedit story mode (D) | |
-| Chỉ cắt khoảng lặng hoặc thêm phụ đề nhanh | `vedit auto` / `autocut` | mọi thứ khác |
+| Talking-head footage → 1–2 min video (**default**) | `vedit` + `house/pipeline.py` (Thien style) | effects, mrtkeyword, polish.py, CapCut/agent-desktop |
+| As above, plus effects or "livelier" | pipeline + `effects` (2–4 effects, on the clean cut) | mrtkeyword |
+| Exported video, wants more motion, no CapCut | `polish.py` | rebuilding from scratch |
+| "TikTok keyword" style, an effect per sentence, or only a voice file | `mrtkeyword` alone (for long input, pick the best ideas down to 1–2 min) | Thien-style text/headers |
+| User mentions CapCut or another desktop app | `agent-desktop`; screenshot computer use only where there are no refs | |
+| Named explicitly (`/effects orbit`, `/mrtkeyword`, "use vedit") | exactly that skill | the rest |
+| Long video / podcast / livestream / **YouTube link** → several shorts | `pipeline.py fetch` (for a link) + "Long video → several shorts" below; each short built with the pipeline | AutoClip app (only if the user wants its GUI and has an API key) |
+| Photos + script, AI voice | vedit story mode (D) | |
+| Only cut silences or add quick subtitles | `vedit auto` / `autocut` | everything else |
 
-4. **Báo user 1–2 dòng rồi làm luôn**, ví dụ: "Dùng: vedit (style Thiên). Không dùng effects/mrtkeyword vì bạn không yêu cầu thêm hiệu ứng."
-   Chỉ hỏi lại (1 câu) khi có 2 hướng khác hẳn nhau và yêu cầu không cho biết nên chọn hướng nào.
-5. **Bản phụ** (bản `_Motion`, `_CapCut`, `_MRT`) chỉ làm khi user xin. Có thể **gợi ý** ở cuối báo cáo, không tự làm.
+4. **Tell the user in 1–2 lines, then start**, e.g. "Dùng: vedit (style Thiên). Không dùng effects/mrtkeyword vì bạn
+   không yêu cầu thêm hiệu ứng." (Using: vedit, Thien style. Not using effects/mrtkeyword because no effects were asked.)
+   Ask back (one question) only when two very different directions are possible and the request does not decide.
+5. **Variants** (`_Motion`, `_CapCut`, `_MRT`) only when the user asks. You may **suggest** them at the end of the report.
 
-## Quy tắc bắt buộc: bố cục, nhịp, âm thanh (thêm 2026-11-29, áp cho MỌI video)
-Lý do: bản BaoHiem-KOC v1 có hai keyword chồng lên nhau ("YÊU THƯƠNG" và "BẢO VỆ" cách nhau 1 giây) và keyword đè cằm.
-Pipeline **tự áp các quy tắc này**:
-- `layout.py` chạy trong `build`, ghi lại các quyết định vào `layout_report.txt`.
-- `qa.py` (`pipeline.py qa`) kiểm tra lại trên khung hình thật của video đã xuất.
-- Không tắt hai bước này. Đọc báo cáo trước khi giao video.
+## Mandatory rules: layout, pacing, sound (added 2026-11-29, apply to EVERY video)
+Why: BaoHiem-KOC v1 had two overlapping keywords ("YÊU THƯƠNG" and "BẢO VỆ" 1 s apart) and a keyword over the chin.
+The pipeline **applies these rules itself**:
+- `layout.py` runs inside `build` and logs every decision to `layout_report.txt`.
+- `qa.py` (`pipeline.py qa`) re-checks them on real frames of the exported video.
+- Never switch these off. Read both reports before delivering.
 
-**Bố cục chữ (layout.py: R1–R7)**
-- **R1 · Mỗi lúc một keyword.**
-  - Keyword trước còn hiện khi keyword sau tới thì keyword trước được rút ngắn, kết thúc 0,12 giây trước keyword sau.
-  - Nếu còn dưới 1 giây thì **bỏ keyword sau**.
-  - Khi viết `keywords`: cách nhau ≥ 2,5 giây; ý dồn dập thì dùng `pills` thay vì nhiều keyword.
-- **R2 · Không đè.** Keyword không được nằm chung dải với:
-  - tiêu đề;
-  - dải phụ đề;
-  - pills đang hiện;
-  - **khung mặt** (từ tóc đến cằm, lấy từ bước `plan`, tính qua crop và zoom).
+**Text layout (layout.py, R1–R8)**
+- **R1 · One keyword at a time.**
+  - If the previous keyword is still on screen when the next starts, the previous one is shortened to end 0.12 s before.
+  - If that leaves it under 1 s, **the later keyword is dropped**.
+  - When writing `keywords`: ≥ 2.5 s apart; for a rapid list use `pills` instead of many keywords.
+- **R2 · No overlap.** A keyword must not share a band with:
+  - the header;
+  - the caption band;
+  - visible pills;
+  - the **face box** (hair to chin, from `plan`, mapped through crop and zoom).
 
-  Thứ tự vị trí thử: `y` riêng của keyword → ngay dưới phụ đề → ngay trên phụ đề → dưới tiêu đề (trên đầu) → 0,785 → 0,53.
-  Ở mỗi vị trí, cỡ chữ được giảm dần 15 px, tới 150. Hết chỗ thì bỏ keyword.
-- **R3 · Vừa khung.**
-  - Chữ to (hoặc dòng nhỏ, lấy dòng rộng hơn) + emoji ≤ 80% bề ngang, đo bằng font Anton thật.
-  - Cỡ chữ tự giảm tới 140. Vẫn tràn thì bỏ, cần rút chữ, ví dụ "KẾ HOẠCH TÀI CHÍNH" thành "TÀI CHÍNH".
-  - Emoji đặt theo bề rộng chữ đo được, không bao giờ đè lên chữ.
-  - Tiêu đề cũng tự giảm cỡ nếu tràn.
-- **R4 · Phụ đề:** dùng một vị trí cho cả video, chọn trong 0,33 / 0,24 / 0,40 sao cho ít đè mặt nhất.
-- **R5 · Tiêu đề và mặt:** clip zoom làm tóc chạm tiêu đề thì clip đó không zoom.
-- **R6 · Pills:** nằm dưới dải phụ đề, trong vùng an toàn, xếp theo thứ tự đọc.
-  - Không đủ dòng thì chạy cuốn chiếu: ô mới vào, ô cũ nhất ra, các ô còn lại dịch lên.
-  - Keyword hiện ngay trước pills được rút ngắn để nhường chỗ.
-- **R8 · Vùng an toàn TikTok/Reels/Shorts:** không gì nằm dưới 84% chiều cao, hay quá 90% bề ngang về bên phải (chỗ mô tả và nút tim, bình luận).
-- **Hình học chữ:**
-  - Đã hiệu chỉnh bằng cách render thật qua libass:
-    - Anton `\fs` → bề rộng = PIL × 0,60;
-    - chữ có dấu chiếm từ -0,37 đến +0,43 lần cỡ chữ quanh điểm neo.
-  - Nếu đổi font thì đo lại bằng script `calib` (mô tả trong `layout.py`).
-  - Khung mặt: hộp Haar (trán → cằm), nới 25% lên trên cho tóc, 3% xuống dưới.
-  - Phụ đề được chạm 2% đáy khung mặt; keyword thì không.
-- **R7 · Âm thanh:** cách nhau ít nhất 0,30 giây. Ưu tiên chuyển đoạn > âm theo nghĩa của keyword > pop/bubble.
-- Viết `project.json`:
-  - **không đặt `y` cho keyword** trừ khi có lý do; để guard tự chọn;
-  - chữ to ≤ 12 ký tự (dài hơn sẽ bị thu nhỏ);
-  - dòng nhỏ ≤ 20 ký tự.
-- **Kiểm tra cuối luôn bằng mắt**: chạy `qa` rồi `check`, đọc ảnh. QA bắt được chữ chồng, đè mặt, ra vùng UI; mắt bắt được phần còn lại.
+  Candidate positions, in order: the keyword's own `y` → just below captions → just above captions → below the header
+  (above the head) → 0.785 → 0.53. At each position the size steps down 15 px, to 150. No room anywhere → keyword dropped.
+- **R3 · Fits the frame.**
+  - Big text (or the small line, whichever is wider) + emoji ≤ 80 % of the width, measured with the real Anton font.
+  - Size shrinks to 140. Still too wide → dropped; shorten the text (e.g. "KẾ HOẠCH TÀI CHÍNH" → "TÀI CHÍNH").
+  - The emoji is placed from the measured text width and never covers text.
+  - Headers also shrink if they overflow.
+- **R4 · Captions:** one position for the whole video, chosen from 0.33 / 0.24 / 0.40 to overlap the face least.
+- **R5 · Header vs face:** a clip whose zoom pushes the hair into the header is not zoomed.
+- **R6 · Pills:** below the caption band, inside the safe zone, in reading order.
+  - Too few rows → rolling: a new pill enters, the oldest leaves, the rest move up.
+  - A keyword just before the pills is shortened to make room.
+- **R7 · Sound:** SFX at least 0.30 s apart. Priority: section change > keyword meaning SFX > pop/bubble.
+- **R8 · TikTok/Reels/Shorts safe zone:** nothing below 84 % of the height or right of 90 % of the width (caption text,
+  like and comment buttons).
+- **Text geometry:**
+  - Calibrated by real libass renders:
+    - Anton `\fs` → width = PIL width × 0.60;
+    - accented glyphs span −0.37 … +0.43 × font size around the anchor.
+  - If the font changes, recalibrate with the `calib` script described in `layout.py`.
+  - Face box: Haar box (brow → chin), widened 25 % up for hair, 3 % down.
+  - Captions may touch the bottom 2 % of the face box; keywords may not.
+- Writing `project.json`:
+  - **do not set `y` on keywords** unless there is a reason; let the guard choose;
+  - big text ≤ 12 characters (longer text gets smaller);
+  - small line ≤ 20 characters.
+- **Always finish with your own eyes**: run `qa`, then `check`, and read the images. QA catches overlaps, text on faces
+  and UI-zone violations; your eyes catch the rest.
 
-**Nhịp nói, cắt ậm ừ (`plan`)**
-- Tự bỏ:
-  - tiếng ậm ừ: ờ, ơ, ừ, ừm, ờm, ậm, um, uh…;
-  - "à / thì / kiểu" khi đứng riêng giữa hai khoảng lặng;
-  - từ lặp liền nhau ("là là");
-  - từ ghi trong `"drop": [số_từ]`.
+**Pacing and filler removal (`plan`)**
+- Removed automatically:
+  - fillers: ờ, ơ, ừ, ừm, ờm, ậm, um, uh…;
+  - "à / thì / kiểu" when standing alone between two pauses;
+  - stutters (same word twice in a row, "là là");
+  - words listed in `"drop": [word_index, ...]`.
 
-  `plan` in ra danh sách đã bỏ. Những từ bị kéo dài trên 0,9 giây được cảnh báo "⚠ kéo dài" và cần xem có thêm vào `drop` không.
-- Khoảng lặng giữ lại tối đa **0,25 giây** (`style.max_pause`). Không gộp lại hai mảnh cách nhau quá khoảng này.
-- Cạnh chỗ vừa cắt ậm ừ, dùng `pad` hẹp (0,03 / 0,05 giây) để tiếng không lọt lại. Mảnh dưới 1 giây giữ nguyên khung, không đổi zoom, để khỏi giật.
+  `plan` prints what it removed. Words held longer than 0.9 s get a "⚠ kéo dài" (held too long) warning: check whether
+  to add them to `drop`.
+- Pauses are cut to at most **0.25 s** (`style.max_pause`). Pieces further apart than that are never merged.
+- Next to a removed filler, tight `pad` (0.03 / 0.05 s) so the sound does not leak back. Pieces under 1 s keep the
+  previous framing and zoom, to avoid jitter.
 
-**Âm thanh minh họa (`sfxlib.py`, 29 âm, tự tổng hợp nên không vướng bản quyền)**
-- **Chuyển đoạn:** whoosh + impact trầm. **Mở đầu:** impact.
-- **Pills:** bubble1 → bubble3, cao dần. **Keyword:** pop nhỏ + **âm theo nghĩa**, tự chọn theo emoji hoặc từ:
-  - 💰 / tiền → cash;
-  - ❤️ / sức khỏe → heartbeat;
-  - ⚠️ / rủi ro → alarm;
-  - ⚡ / bất ngờ → glitch;
-  - 🥇 / ưu tiên → sparkle;
-  - ✅ / an tâm → success;
-  - 😥 / quên → fail;
+**Illustrative sound (`sfxlib.py`, 29 sounds, synthesized so there are no copyright issues)**
+- **Section change:** whoosh + low impact. **Opening:** impact.
+- **Pills:** bubble1 → bubble3, rising. **Keyword:** small pop + **meaning SFX**, chosen from the emoji or word:
+  - 💰 / tiền (money) → cash;
+  - ❤️ / sức khỏe (health) → heartbeat;
+  - ⚠️ / rủi ro (risk) → alarm;
+  - ⚡ / bất ngờ (surprise) → glitch;
+  - 🥇 / ưu tiên (priority) → sparkle;
+  - ✅ / an tâm (peace of mind) → success;
+  - 😥 / quên (forget) → fail;
   - 🤔 / ? → question;
-  - hôm nay → tick;
-  - 📊 / kế hoạch → typing / riser;
-  - 🏡 / gia đình → chime;
-  - 🤝 / nền tảng → thud;
-  - ☂️ / bảo vệ → impact.
-- Ghi đè bằng `"sfx": "<tên>"`, `"sfx_volume"`. Xem danh sách: `python house/sfxlib.py --list`.
-- **Âm nền ngoại cảnh:** `"ambience": [{"from": từ, "to": từ, "type": "rain|wind|birds|ocean|clock|heart", "volume": 0.15}]` (tối đa 12 giây, có fade). Keyword có emoji 🌧️ ❄️ 🌊 🌳 thì tự thêm âm nền ngắn.
-- Từ điển chọn âm (`EMOJI_SFX`, `WORD_SFX`) nằm cuối `sfxlib.py`; dạy thêm từ mới ở đó.
+  - hôm nay (today) → tick;
+  - 📊 / kế hoạch (plan) → typing / riser;
+  - 🏡 / gia đình (family) → chime;
+  - 🤝 / nền tảng (foundation) → thud;
+  - ☂️ / bảo vệ (protect) → impact.
+- Override per keyword with `"sfx": "<name>"`, `"sfx_volume"`. List: `python house/sfxlib.py --list`.
+- **Ambience:** `"ambience": [{"from": word, "to": word, "type": "rain|wind|birds|ocean|clock|heart", "volume": 0.15}]`
+  (max 12 s, with fades). Keywords with 🌧️ ❄️ 🌊 🌳 get a short ambience automatically.
+- The sound dictionaries (`EMOJI_SFX`, `WORD_SFX`) are at the end of `sfxlib.py`; teach new words there.
 
-## Yêu cầu mặc định của user (không cần hỏi lại)
-- **9:16 1080×1920 30fps**, khung luôn bám người nói chính.
-- **1–2 phút** (mục tiêu ~90–100s), chỉ lấy nội dung nổi bật nhất, kể thành một câu chuyện có hook.
-- **Dung lượng nhỏ, chất lượng tốt**: H.264 CRF 21, preset slow (~6 Mbps, ~70 MB cho 1:37).
-- Lưu vào **`E:\Claude Edit Video\<Tên>_9x16.mp4`** (+ `.srt`). Không đụng file khác trong thư mục đó.
-- **Không cần duyệt bản nháp**: tự kiểm tra bằng contact sheet rồi xuất bản cuối luôn.
-- **Xong là xoá thư mục làm việc** (user dặn 2026-12-01): khi video kết quả đã có, QA PASS và đã xem contact sheet → `python pipeline.py done WORK` (tự xoá `E:/vedit-work/<tên>`, kể cả file nguồn đã copy/tải về trong đó; file gốc của user ở chỗ khác không bị đụng). Không hỏi lại. Muốn sửa sau thì dựng lại từ file gốc (analyze ~1 phút). Bản `polish.py`/CapCut: chạy `done` sau khi bước cuối xong. Nếu user dặn "giữ lại" cho video đó thì không chạy.
+## User defaults (do not ask again)
+- **9:16, 1080×1920, 30 fps**, framing always follows the main speaker.
+- **1–2 min** (target ~90–100 s), only the strongest content, told as a story with a hook.
+- **Small file, good quality**: H.264 CRF 21, preset slow (~6 Mbps, ~70 MB for 1:37).
+- Save to **`OUT/<Name>_9x16.mp4`** (+ `.srt`) — on the original machine `E:\AI Builder\Claude Edit Video`. Never touch other
+  files in that folder.
+- **No draft review**: check with contact sheets yourself, then export the final directly.
+- **Delete the work folder when done** (user rule, 2026-12-01): once the final video exists, QA passed and the contact
+  sheet was checked → `python pipeline.py done WORK`. It deletes `WORK/<Name>`, including any source copied or
+  downloaded into it; the user's original files elsewhere are never touched. Do not ask again. To change the video
+  later, rebuild from the original (analyze takes ~1 min). For `polish.py`/CapCut variants run `done` after the last
+  step. If the user says "giữ lại" (keep it) for a video, do not run it.
 
-## Lưu ý máy này
-- Ổ **C: gần đầy (~2 GB)**: mọi thứ để trên E:. Model ở `E:/vedit-models` (`VEDIT_MODELS`), thư mục làm việc
-  `E:/vedit-work/<tên>`. Khi chạy whisper, đặt `TMP=TEMP=E:/vedit-work/tmp`, `HF_HOME=E:/vedit-models/hf`.
-- Python in tiếng Việt bị lỗi cp1252 → script đã có `sys.stdout.reconfigure(encoding="utf-8")`.
-- Đường dẫn có dấu (vd `CLIPS CỦA THIÊN.mp4`): dùng glob hoặc Python, đừng `cp` trực tiếp.
+## This machine
+- **Drive C: is nearly full (~2 GB)**: keep everything on E:. Models in `E:/vedit-models` (`VEDIT_MODELS`), work
+  folders in `E:/vedit-work/<Name>`. When running Whisper set `TMP=TEMP=E:/vedit-work/tmp`, `HF_HOME=E:/vedit-models/hf`.
+- Python printing Vietnamese fails with cp1252 → scripts call `sys.stdout.reconfigure(encoding="utf-8")`; otherwise
+  set `PYTHONUTF8=1`.
+- Paths with Vietnamese accents (e.g. `CLIPS CỦA THIÊN.mp4`): use glob or Python, not a direct `cp`.
 
-## Các bước (CLI: `python ~/.claude/skills/vedit/house/pipeline.py ...`)
+## Steps (CLI: `python ~/.claude/skills/vedit/house/pipeline.py ...`)
 
-1. **`new SRC.mp4 Ten-Video`** → tạo `E:/vedit-work/Ten-Video/project.json` từ template.
-2. **`analyze Ten-Video`** → whisper `vi`/`large-v3-turbo` (đo 2026-11-29 trên 58 s: nhanh hơn medium 1,5×, sai chữ 4,7% so với 5,5%). Model nằm ở `E:/vedit-models/large-v3-turbo` (junction tới bản của mrtkeyword).
-   **Đọc hết** `src.edit/transcript.main.txt` + xem 1–2 tấm `frames/overview_*.jpg`.
-3. **Viết `project.json`** (mẫu đầy đủ: `examples/ca-phe-honey.project.json`):
-   - `fix`: `{số_từ: "chữ đúng"}` sửa lỗi whisper (dấu sai, từ nghe nhầm, tên riêng như "Honey").
-     Chỉ cần sửa từ nằm trong đoạn được chọn (vì nó lên phụ đề).
-   - `ranges`: các đoạn `[từ_đầu, từ_cuối]` **theo thứ tự kể chuyện** (được phép đảo thứ tự gốc).
-     Đoạn đầu là **hook**: câu hỏi/ý tò mò nhất, kể cả khi nó nằm cuối video gốc.
-     Cộng lại ~90–100s lời nói. Mỗi đoạn phải trọn câu, không cắt giữa ý.
-   - `sections`: header vàng trên cùng, mỗi ý lớn một cái, `from` = từ bắt đầu đoạn đó (thường trùng đầu một range).
-     Section đầu có `sub` (dòng phụ trắng). Giữa các section tự có flash trắng + whoosh.
-   - `keywords`: 1 cái mỗi ~4–5s. `w` = số từ lúc nói, `big` 1–3 chữ IN HOA, `small` dòng nhỏ phía trên,
-     `icon` emoji, `color` `"blue"` cho ý trái ngược / phủ định / nước-lạnh, còn lại vàng.
-     Số liệu tách riêng thật to (`"size": 250–260`), chữ dài thì giảm (`"size": 180–190`).
-     Không đặt `y` (layout guard tự chọn); cách nhau ≥ 2,5 giây; tuỳ chọn `sfx` (tên âm trong sfxlib).
-   - `pills`: khi người nói liệt kê (sáng/trưa/chiều/tối, ưu/nhược). `items: [[w, "Text", "emoji"]]`, `until` = từ kết thúc.
-   - `cards` (tuỳ chọn): infographic toàn màn hình cho so sánh số liệu.
-4. **`plan Ten-Video`** → in danh sách clip cuối cùng (số clip, thời gian, cx, có/không thấy mặt).
-   Clip ghi `NO FACE` (cận tay, sản phẩm, quay ngang) thì **phải xem frame** và điền `crop`:
-   `{"số_clip": [cx, cy]}`; clip cận cảnh mà zoom bị mờ thì thêm vào `no_zoom`.
-   Muốn xem frame nguồn: `vedit frames SRC --at T --grid` (mỗi vạch = 0.1).
-5. **`all Ten-Video`** → build EDL → đồ hoạ/sfx/nhạc → render. Build báo cảnh báo nếu ngoài 60–120s.
-5b. Vòng sửa lỗi: `build` → `assets` → `render --draft` → `qa`; xong thì `render` (bản cuối, slow) một lần.
-6. **`qa Ten-Video`** (tự chạy cuối `all`) → phải ra `QA PASS`; FAIL thì đọc `qa_report.txt`, sửa, build lại.
-   Đọc thêm `layout_report.txt` (keyword nào bị dời, rút ngắn hoặc bỏ).
-   **`check Ten-Video 1 4 13 20 35 ...`** → chọn ~12 mốc (hook, mỗi header, mỗi pill, các clip `crop`),
-   **Read** contact sheet và kiểm tra:
-   - mặt không bị cắt (nhất là khi zoom 1.15)
-   - chữ không đè mặt, không tràn mép
-   - icon nằm cạnh keyword
-   - phụ đề đúng chính tả
-   Sửa `project.json` → chạy lại `build`/`assets`/`render` (clip cũ được cache).
-7. Báo user:
-   - đường dẫn mp4/srt, độ dài trước/sau, dung lượng;
-   - các phần đã chọn và lý do (gạch đầu dòng ngắn);
-   - rồi chạy `pipeline.py done WORK` (xoá thư mục làm việc) và báo đã dọn bao nhiêu MB.
+1. **`new SRC.mp4 Name`** → creates `WORK/Name/project.json` from the template.
+2. **`analyze Name`** → Whisper `vi` / `large-v3-turbo` (measured 2026-11-29 on 58 s: 1.5× faster than medium,
+   word error rate 4.7 % vs 5.5 %). The model is `E:/vedit-models/large-v3-turbo` (a junction to mrtkeyword's copy).
+   **Read all of** `src.edit/transcript.main.txt` and look at 1–2 `frames/overview_*.jpg`.
+3. **Write `project.json`** (full example: `examples/ca-phe-honey.project.json`):
+   - `fix`: `{word_index: "correct text"}` fixes Whisper errors (wrong accents, misheard words, names like "Honey").
+     Only words inside the chosen ranges matter (they become captions).
+   - `ranges`: `[first_word, last_word]` spans **in story order** (reordering the source is allowed).
+     The first range is the **hook**: the most intriguing question or idea, even if it is at the end of the source.
+     Total ~90–100 s of speech. Each range must hold whole sentences; never cut mid-idea.
+   - `sections`: one header per big idea; `from` = first word of that section (usually the start of a range).
+     The first section has `sub` (white sub-line). Section changes get a flash + whoosh automatically.
+   - `keywords`: one every ~4–5 s. `w` = word index when it is said, `big` 1–3 words in CAPITALS, `small` the line
+     above, `icon` an emoji, `color` `"blue"` for contrast / negation / water-cold ideas, otherwise yellow.
+     Numbers get their own very big keyword (`"size": 250–260`); long text smaller (`"size": 180–190`).
+     Do not set `y` (the guard chooses); ≥ 2.5 s apart; optional `sfx` (a sound name from sfxlib).
+   - `pills`: when the speaker lists things (morning/noon/evening, pros/cons). `items: [[w, "Text", "emoji"]]`,
+     `until` = word where the list ends.
+   - `cards` (optional): full-screen infographic for number comparisons.
+4. **`plan Name`** → prints the final clip list (clip number, time, cx, face found or not).
+   A clip marked `NO FACE` (hand close-up, product, landscape shot) **must be looked at**; set `crop`:
+   `{"clip_number": [cx, cy]}`; close-ups that blur when zoomed go into `no_zoom`.
+   To see a source frame: `vedit frames SRC --at T --grid` (each grid line = 0.1).
+5. **`all Name`** → build EDL → graphics/SFX/music → render → qa. Build warns if the length is outside 60–120 s.
+   5b. Fix loop: `build` → `assets` → `render --draft` → `qa`; when clean, `render` (final, slow) once.
+6. **`qa Name`** (runs at the end of `all`) → must print `QA PASS`; on FAIL read `qa_report.txt`, fix, rebuild.
+   Also read `layout_report.txt` (which keywords were moved, shortened or dropped). If the guard dropped a keyword that
+   carries a key message, remove a less important neighbour instead and rebuild.
+   **`check Name 1 4 13 20 35 ...`** → ~12 time points (hook, every header, every pill, every `crop` clip),
+   **read** the contact sheet and check:
+   - the face is not cut off (especially at zoom 1.15);
+   - no text on the face, nothing over the edges;
+   - icons sit next to their keyword;
+   - captions are spelled correctly.
+   Edit `project.json` → re-run `build`/`assets`/`render` (unchanged clips are cached).
+7. Report to the user (in Vietnamese):
+   - path of the mp4/srt, length before/after, file size;
+   - what was chosen and why (short bullets);
+   - then run `pipeline.py done WORK` (delete the work folder) and say how many MB were freed.
 
-## Video dài / link → nhiều short (phương pháp học từ AutoClip, 2026-11-29)
-AutoClip (github.com/zhouxiaoka/autoclip, MIT) là bản mã nguồn mở thay cho OpusClip.
-- **Không cài app**, vì:
-  - cần API key AI hoặc Ollama (máy này chỉ có CPU);
-  - bộ cài nặng (FastAPI, Celery, Redis);
-  - template kiểu Trung Quốc, khác style Thiên.
-- Chỉ cài khi user muốn tự bấm giao diện hoặc có API key:
-  - app: file `-setup.exe` ở mục Releases của repo;
-  - hoặc qua MCP: `claude mcp add autoclip -- uvx autoclip-mcp`.
-- Mình **tự làm phần não của nó** trên transcript, theo 5 bước:
+## Long video / link → several shorts (method learned from AutoClip, 2026-11-29)
+AutoClip (github.com/zhouxiaoka/autoclip, MIT) is an open-source OpusClip alternative.
+- **The app is not installed**, because:
+  - it needs an AI API key or Ollama (this machine is CPU-only);
+  - the stack is heavy (FastAPI, Celery, Redis);
+  - its templates are Chinese-style, unlike the Thien style.
+- Install it only if the user wants to click through its GUI or has an API key:
+  - app: the `-setup.exe` in the repo's Releases;
+  - or MCP: `claude mcp add autoclip -- uvx autoclip-mcp`.
+- The agent **does its "brain" part itself** on the transcript, in 5 steps:
 
-1. **Lấy nguồn**: link → `pipeline.py fetch URL Ten` (yt-dlp, ≤ 1080p, lưu link vào `source_url.txt`). File thì dùng `new`. Sau đó chạy `analyze`.
-2. **Dàn ý phủ kín**:
-   - Đọc hết transcript, chia thành các chủ đề.
-   - Phủ ≥ 95% nội dung có giá trị, kể cả 10–15 phút đầu và 5–10 phút cuối.
-   - Ý lẻ gom vào mục "ý phụ".
-   - Mỗi chủ đề là một lần đổi ý rõ ràng; ý trùng thì gộp.
-3. **Cắt mốc**:
-   - Bắt đầu ở câu nói chính đầu tiên, bỏ câu chào và câu chuyển ý.
-   - Kết thúc ở câu cuối của ý, **không kéo thêm câu tổng kết hay chuyển đoạn phía sau**.
-   - Cắt ở ranh giới tự nhiên, ví dụ "nói đến…", "nhưng…", "tóm lại…", "vậy nên…". Không cắt giữa câu, giữa lập luận.
-   - Short TikTok/Reels dài 20–60 giây (tối đa 90). Bản "chủ đề" cho YouTube dài 1,5–6 phút.
-4. **Chấm điểm** mỗi đoạn từ 0 đến 1 theo 4 tiêu chí:
-   - **giá trị thông tin**: góc nhìn riêng, mật độ ý;
-   - **cảm xúc**: gây tò mò, đồng cảm, bất ngờ; quan điểm rõ;
-   - **khả năng lan truyền**: có câu "đắt", dễ bàn tán, dễ chia sẻ;
-   - **trọn vẹn**: có đầu có cuối, xem không cần ngữ cảnh.
+1. **Get the source**: link → `pipeline.py fetch URL Name` (yt-dlp, ≤ 1080p, link saved in `source_url.txt`).
+   A file → `new`. Then `analyze`.
+2. **Outline that covers everything**:
+   - Read the whole transcript and split it into topics.
+   - Cover ≥ 95 % of the valuable content, including the first 10–15 min and the last 5–10 min.
+   - Collect stray points under "minor points".
+   - Each topic is one clear change of subject; merge duplicates.
+3. **Cut points**:
+   - Start at the first substantive sentence; skip greetings and transitions.
+   - End at the last sentence of the idea; **do not include the following summary or transition**.
+   - Cut at natural boundaries ("nói đến…" (speaking of…), "nhưng…" (but…), "tóm lại…" (in short…),
+     "vậy nên…" (so…)). Never mid-sentence or mid-argument.
+   - TikTok/Reels shorts 20–60 s (max 90). YouTube "topic" cuts 1.5–6 min.
+4. **Score** each candidate 0–1 on four criteria:
+   - **information value**: own perspective, density of ideas;
+   - **emotion**: curiosity, empathy, surprise; a clear stance;
+   - **shareability**: a quotable line, sparks discussion, easy to share;
+   - **completeness**: has a beginning and an end, works without context.
 
-   Kèm 1 câu lý do 15–30 chữ. Lấy 3–5 đoạn điểm cao nhất; báo user bảng điểm, có cả đoạn bị loại.
-5. **Mỗi short = một project** (`Ten-1`, `Ten-2`…), dựng theo style Thiên. Pipeline đã có layout guard, QA, cắt ậm ừ và SFX.
-   - Hook là câu mạnh nhất của chính đoạn đó.
-   - Xuất `E:/Claude Edit Video/<Ten>-<n>_9x16.mp4`.
+   Add a one-sentence reason (15–30 words). Take the 3–5 best; show the user the score table, rejected ones included.
+5. **Each short = one project** (`Name-1`, `Name-2`…), built in the Thien style. The pipeline already has the layout
+   guard, QA, filler removal and SFX.
+   - The hook is the strongest line of that segment.
+   - Export `OUT/<Name>-<n>_9x16.mp4`.
 
-**Gói đăng bài cho mỗi short**: file `<Ten>-<n>_publish.md`, đặt cạnh video.
-- **Tiêu đề**:
-  - 1 tiêu đề chính + 2 phương án, ≤ 60 ký tự;
-  - **bám sát nội dung, không giật tít** (không "SỐC", "không tin nổi");
-  - nêu ý đắt nhất, cảm xúc mạnh nhất hoặc thông tin có giá trị nhất.
-- **Caption**: 2 dòng hook + tóm ý + kêu gọi hành động, 5–8 hashtag tiếng Việt và tiếng Anh, ghi nguồn nếu lấy từ link.
-- **Ảnh bìa**: `vedit thumbs` lấy khung biểu cảm nhất + chữ 3–5 từ.
-- Nền tảng TikTok/Reels/Shorts: dùng chung bản 9:16. Bản YouTube dài để 16:9.
+**Publish kit per short**: `<Name>-<n>_publish.md` next to the video.
+- **Titles**:
+  - one main title + 2 alternatives, ≤ 60 characters;
+  - **faithful to the content, no clickbait** (no "SỐC" (SHOCK), "không tin nổi" (unbelievable));
+  - state the best line, the strongest emotion or the most useful information.
+- **Caption**: 2 hook lines + summary + call to action, 5–8 Vietnamese and English hashtags, credit the source if from a link.
+- **Thumbnail**: `vedit thumbs` picks the most expressive frame + 3–5 words.
+- TikTok/Reels/Shorts share the 9:16 version. Long YouTube versions stay 16:9.
 
-**Bản quyền**: video lấy từ link của người khác chỉ dùng khi user có quyền hoặc là chủ kênh; luôn ghi nguồn trong caption.
+**Copyright**: video from someone else's link is used only if the user owns the rights or the channel; always credit
+the source in the caption.
 
-## Bài học từ lần đầu (đã gắn sẵn vào pipeline, đừng làm ngược)
-- Cắt clip theo dấu câu, gộp mảnh < 1.2s: tránh câu bị chặt giữa chừng.
-- Kích thước chữ đọc tốt trên điện thoại: header Anton **150**, keyword **215**, pill scale **0.8**.
-  Bản đầu nhỏ hơn ~1.4× và user thấy nhỏ.
-- Bộ dò mặt bỏ sót cảnh cận tay/hạt cà phê → crop sai; luôn kiểm tra các clip `NO FACE`.
-- Zoom 1.15 trên cảnh cận tay bị mờ → `no_zoom`.
-- Mặt bị cắt khi `crop_x` lệch mép (vd 0.63) → kéo về ~0.5.
-- Nhạc: lo-fi tự tổng hợp (`lofi.py`, không vướng bản quyền), volume 0.09 + ducking; màu contrast 1.06 / saturation 1.12.
+## Lessons from the first edit (already built into the pipeline; do not undo)
+- Cut clips at punctuation, merge pieces < 1.2 s: avoids sentences chopped mid-way.
+- Text sizes that read well on a phone: header Anton **150**, keyword **215**, pill scale **0.8**.
+  The first version was ~1.4× smaller and the user found it too small.
+- The face detector misses hand / coffee-bean close-ups → wrong crop; always check `NO FACE` clips.
+- Zoom 1.15 on hand close-ups is blurry → `no_zoom`.
+- The face gets cut when `crop_x` is near the edge (e.g. 0.63) → pull it back to ~0.5.
+- Music: synthesized lo-fi (`lofi.py`, no copyright issues), volume 0.09 + ducking; colour contrast 1.06 / saturation 1.12.
 
-## Các file
-| File | Vai trò |
+## Files
+| File | Role |
 |---|---|
-| `pipeline.py` | CLI các bước ở trên |
-| `project.template.json` | template + giá trị style mặc định (`style`: header_size, keyword_size, pill_scale, zoom, music_volume, crf) |
-| `examples/ca-phe-honey.project.json` | ví dụ hoàn chỉnh của video đầu tiên |
-| `gfx.py` | vẽ emoji 3D, pill, chip, flash, infographic card (Pillow, font Segoe UI Emoji) |
-| `lofi.py` | nhạc nền lo-fi tổng hợp |
-| `layout.py` | chống chữ chồng / đè mặt / tràn khung (R1–R7), gọi trong `build` → `layout_report.txt` |
-| `qa.py` | kiểm tra bố cục trên khung hình thật của video xuất (`pipeline.py qa`) → `qa_report.txt` |
-| `sfxlib.py` | 29 âm thanh tổng hợp + bảng chọn âm theo emoji/từ (`--list`) |
-| `../scripts/captions.py`, `../scripts/render.py` | đã vá: text overlay nhận `font/xy/pop/outline/shadow/fade/layer`, image overlay nhận `xy/pop` — bản đã vá lưu ở `patched/`; nếu cài lại vedit từ GitHub thì chép 2 file này đè vào `scripts/` |
+| `pipeline.py` | CLI for the steps above |
+| `project.template.json` | template + default style values (`style`: header_size, keyword_size, pill_scale, zoom, music_volume, crf) |
+| `examples/ca-phe-honey.project.json` | complete example from the first video |
+| `gfx.py` | draws 3D emoji, pills, chips, flash, infographic cards (Pillow, Segoe UI Emoji) |
+| `lofi.py` | synthesized lo-fi music bed |
+| `layout.py` | layout guard against overlapping text / text on faces / overflow (R1–R8), called by `build` → `layout_report.txt` |
+| `qa.py` | layout QA on real frames of the exported video (`pipeline.py qa`) → `qa_report.txt` |
+| `sfxlib.py` | 29 synthesized sounds + emoji/word → sound tables (`--list`) |
+| `polish.py` | motion pass on an exported video (whip, push-in, shake, progress bar) |
+| `make_kit.py` | writes the portable kit `VIDEO-SKILLS-KIT.md` |
+| `GLOSSARY.md` | the terms used in these docs |
+| `LICENSE` | MIT licence for the house files and the Thien style guide |
+| `../scripts/captions.py`, `../scripts/render.py` | patched: text overlays accept `font/xy/pop/outline/shadow/fade/layer`, image overlays accept `xy/pop`. Patched copies are in `patched/`; after reinstalling vedit from GitHub, copy them over `scripts/` (or apply `vedit-local.patch`) |
 
-## Tốc độ pipeline (đo bằng phương pháp fast-anything, 2026-11-29, video 52 s, CPU 8 luồng, GTX 1050)
-Số đo: analyze (Whisper) 100 s, plan 10 s, build 0,5 s, assets 1 s, render 95 s (dựng đoạn 27 s + lượt ghép cuối 67 s), qa 12 s.
+## Pipeline speed (measured with the fast-anything method, 2026-11-29, 52 s video, 8-thread CPU, GTX 1050)
+Baseline: analyze (Whisper) 100 s, plan 10 s, build 0.5 s, assets 1 s, render 95 s (27 s clip renders + 67 s final
+pass), qa 12 s.
 - **Render:**
-  - Trong lượt ghép cuối, chuỗi bộ lọc (overlay, ASS, âm thanh) chỉ mất khoảng 19 s; **phần còn lại là x264 `slow`**.
-  - So với bản gốc không nén mất dữ liệu:
+  - In the final pass the filter chain (overlays, ASS, audio) takes only ~19 s; **the rest is x264 `slow`**.
+  - Against a lossless reference:
 
-    | Preset | Thời gian | Dung lượng | SSIM |
+    | Preset | Time | Size | SSIM |
     |---|---|---|---|
-    | `slow` | 62 s | 17,7 MB | 0,9903 |
-    | `medium` | 49 s | 18,8 MB | 0,9904 |
-    | `veryfast` | 27 s | 16,1 MB | 0,9892 |
+    | `slow` | 62 s | 17.7 MB | 0.9903 |
+    | `medium` | 49 s | 18.8 MB | 0.9904 |
+    | `veryfast` | 27 s | 16.1 MB | 0.9892 |
 
-  - Vì vậy:
-    - **vòng QA dùng `render --draft`** (36 s);
-    - **bản giao dùng `render`** (`slow`, file nhỏ nhất, như user muốn);
-    - **trước `polish.py` dùng `render --hq`** (veryfast CRF 14), vì polish nén lại lần nữa.
-- **NVENC (GPU)** chưa dùng được: ffmpeg 9 cần driver NVIDIA ≥ 610, máy đang có 560. Cập nhật driver là việc của user, và NVENC của GTX 1050 cho chất lượng kém hơn x264.
-- **Whisper:** chuyển sang `large-v3-turbo`, nhanh hơn 1,5× và đúng hơn.
-- **plan / qa:** đọc khung bằng OpenCV thay vì mỗi khung một tiến trình ffmpeg (10,4 → 7,9 s; 11,9 → 10,1 s). Khung mặt lệch ≤ 2%, bố cục và QA giống hệt.
-- **sfxlib.lowpass:** chuyển sang scipy cộng lời giải theo khối, nhanh khoảng 30×, 29 file WAV giống hệt từng mẫu.
-- **Không đáng làm tiếp:**
-  - build và assets đã dưới 1 s;
-  - phần còn lại là ffmpeg, libass, Whisper, đều đã là mã máy;
-  - không có hàm Python thuần nào đáng chuyển sang Rust.
+  - Therefore:
+    - **fix loops use `render --draft`** (36 s);
+    - **the delivered video uses `render`** (`slow`, smallest file, as the user wants);
+    - **before `polish.py` use `render --hq`** (veryfast CRF 14), because polish re-encodes.
+- **NVENC (GPU)** is not usable: ffmpeg 9 needs NVIDIA driver ≥ 610, the machine has 560. Updating the driver is the
+  user's decision, and GTX 1050 NVENC quality is worse than x264.
+- **Whisper:** switched to `large-v3-turbo`: 1.5× faster and more accurate.
+- **plan / qa:** frames read with OpenCV instead of one ffmpeg process per frame (10.4 → 7.9 s; 11.9 → 10.1 s).
+  Face boxes differ ≤ 2 %; layout and QA results identical.
+- **sfxlib.lowpass:** scipy plus an exact block solution, ~30× faster; all 29 WAVs sample-identical.
+- **Not worth doing further:**
+  - build and assets are under 1 s;
+  - the rest is ffmpeg, libass and Whisper, already native code;
+  - no pure-Python function is worth porting to Rust.
 
-## Thêm hiệu ứng bằng CapCut (đã thử 2026-11-26, CapCut 9.8, điều khiển bằng computer use)
-1. Tìm chỗ chuyển đoạn (flash trắng) bằng signalstats YAVG > 190, rồi cắt video đã xuất thành `partN.mp4` (CRF 14) ở `E:/vedit-work/capcut`.
-2. CapCut thường bị thu nhỏ, không hiện cửa sổ: xin quyền cả `CapCut` lẫn `capcut.exe`. Nếu vẫn không thấy, dùng PowerShell ShowWindow(handle, 3) để hiện lại.
-3. Thao tác trong CapCut:
-   - Tạo dự án → Nhập → Từ thiết bị → gõ tên các file vào ô File name → kéo cả nhóm part xuống timeline.
-   - Chuyển cảnh: tìm "Kéo vào" (miễn phí), kéo vào điểm nối, rồi bấm "Tất cả".
-   - Hiệu ứng: "Mở dần" ở giây 0, "Tuyết lóe sáng" ở đầu đoạn cuối.
-   - **Tránh mục có kim cương tím (Pro).**
-4. Xuất:
-   - đổi tên và thư mục sang `E:/Claude Edit Video` (thư mục chọn bằng hộp thoại);
-   - **bỏ tick "Đồng bộ video đã xuất vào không gian"** (cloud);
-   - sau khi xuất, đóng popup chia sẻ TikTok/YouTube, không chia sẻ.
-5. Bitrate mặc định "Được đề xuất" ra khoảng 10 Mbps (121 MB cho 1:37). Muốn file nhỏ thì hạ bitrate trong hộp xuất.
+## Adding effects in CapCut (tried 2026-11-26, CapCut 9.8, driven by computer use)
+1. Find section changes (white flash) with signalstats YAVG > 190, then cut the exported video into `partN.mp4`
+   (CRF 14) in `E:/vedit-work/capcut`.
+2. CapCut often starts minimised with no visible window: request access to both `CapCut` and `capcut.exe`. If still
+   hidden, use PowerShell `ShowWindow(handle, 3)`.
+3. Inside CapCut (Vietnamese UI labels in quotes):
+   - New project → "Nhập" (Import) → From device → type the file names in File name → drag all parts to the timeline.
+   - Transition: search "Kéo vào" (Pull in, free), drag onto the joins, then "Tất cả" (Apply to all).
+   - Effects: "Mở dần" (Fade open) at 0 s, "Tuyết lóe sáng" (Snow flash) at the start of the last part.
+   - **Avoid items with the purple diamond (Pro).**
+4. Export:
+   - set the name and folder to `E:/AI Builder/Claude Edit Video` (folder via the dialog);
+   - **untick "Đồng bộ video đã xuất vào không gian"** (sync export to cloud space);
+   - after export, close the TikTok/YouTube share popup; never share.
+5. The default bitrate "Được đề xuất" (Recommended) gives ~10 Mbps (121 MB for 1:37). Lower it for a smaller file.
 
-## Làm video "sinh động" hơn mà không cần CapCut: `polish.py` (đã duyệt 2026-11-27)
-`python house/polish.py IN.mp4 OUT.mp4` chạy trên video đã xuất. Một lần ffmpeg, giữ nguyên tiếng và độ dài, mất khoảng 3 phút cho 1:37.
-- Tự tìm chỗ chuyển đoạn (flash trắng) và lúc keyword hiện (chữ vàng/xanh to ở giữa). Có thể ghi đè bằng `--cuts`/`--hits`.
-- Hiệu ứng thêm vào:
-  - whip (trượt trái/phải xen kẽ + mờ chuyển động 0.3s) ở chuyển đoạn;
-  - push-in chậm 1.00→1.06 trong mỗi đoạn;
-  - rung tắt dần 0.3s khi keyword hiện;
-  - thanh tiến trình vàng ở mép trên.
-- File nhỏ hơn bản gốc: 65 MB so với 73 MB ở CRF 21.
-- Chỉ làm khi user muốn bản sinh động hơn (xem Bước 0): xuất `<Tên>_9x16_Motion.mp4`.
-- Nếu còn file gốc thì tốt hơn: dùng `"transition": {"type": "whip", "duration": 0.3, "after_clips": [...]}` trong EDL (đã vá vedit) cùng `zoom: {from, to}` để chữ không bị mờ/rung theo.
+## A livelier video without CapCut: `polish.py` (approved 2026-11-27)
+`python house/polish.py IN.mp4 OUT.mp4` runs on an exported video. One ffmpeg pass, same audio and length, ~3 min for 1:37.
+- Finds section changes (white flash) and keyword moments (big yellow/blue text in the middle) itself. Override with
+  `--cuts` / `--hits`.
+- Adds:
+  - whip (alternating left/right slide + 0.3 s motion blur) at section changes;
+  - slow push-in 1.00 → 1.06 within each section;
+  - 0.3 s decaying shake when a keyword appears;
+  - a yellow progress bar at the top edge.
+- Smaller file than the input: 65 MB vs 73 MB at CRF 21.
+- Only when the user wants a livelier version (see Step 0): export `<Name>_9x16_Motion.mp4`.
+- Better when the source still exists: `"transition": {"type": "whip", "duration": 0.3, "after_clips": [...]}` in the
+  EDL (patched vedit) together with `zoom: {from, to}`, so text does not blur or shake with the video.
 
-## Hiệu ứng effects skill (`~/.claude/skills/effects`, cài 2026-11-27)
-51 hiệu ứng bám mặt người nói (orbit, spotlight, liquid-glass-graph, lean-in, checklist, messages, led-sign…), có thể nằm sau đầu người nói.
-- Chạy: `PYTHONUTF8=1 ~/.claude/skills/effects/.venv/Scripts/python.exe ~/.claude/skills/effects/scripts/fx.py --plan plan.json IN.mp4 OUT.mp4`.
-  Kiểm tra trước bằng `--still t1,t2` rồi Read ảnh. Khoảng 1 phút cho mỗi 10 giây video.
-- **Thứ tự đúng**: cắt clip 9:16 sạch (chưa chữ) → effects → vedit thêm header, keyword, phụ đề, nhạc → `polish.py`.
-  Áp lên video đã in chữ thì hiệu ứng đè lên chữ.
-- Bài học từ lần thử:
-  - Chữ sau đầu (`backdrop-word`, `spotlight`) cần chừa khoảng trống trên đầu. Mặt sát mép trên thì chữ bị cắt.
-  - `liquid-glass-graph` luôn vẽ đường đi lên, nên chỉ dùng cho số tăng.
-- Hợp style "Clips của Thiên":
-  - `liquid-glass-graph` / `over-the-shoulder-zoom` cho số liệu;
-  - `checklist` / `apple-toggles` cho liệt kê (thay pill);
-  - `lean-in` cho từ nhấn mạnh;
-  - `messages` cho câu hỏi khán giả;
-  - `led-sign` cho hook.
-- Chỉ 2–4 hiệu ứng mỗi video; mỗi cái 1,5–4 giây.
+## effects skill (`~/.claude/skills/effects`, installed 2026-11-27)
+51 face-tracking effects (orbit, spotlight, liquid-glass-graph, lean-in, checklist, messages, led-sign…), which can sit
+behind the speaker's head.
+- Run: `PYTHONUTF8=1 ~/.claude/skills/effects/.venv/Scripts/python.exe ~/.claude/skills/effects/scripts/fx.py --plan plan.json IN.mp4 OUT.mp4`.
+  Preview first with `--still t1,t2` and read the images. ~1 min per 10 s of video.
+- **Correct order**: clean 9:16 cut (no text) → effects → vedit adds header, keywords, captions, music → `polish.py`.
+  Applied to a video that already has text, the effects cover the text.
+- Lessons:
+  - Text behind the head (`backdrop-word`, `spotlight`) needs space above the head; a face near the top edge cuts the text.
+  - `liquid-glass-graph` always draws a rising line; use it only for increasing numbers.
+- Good fits for the Thien style:
+  - `liquid-glass-graph` / `over-the-shoulder-zoom` for numbers;
+  - `checklist` / `apple-toggles` for lists (instead of pills);
+  - `lean-in` for emphasis;
+  - `messages` for audience questions;
+  - `led-sign` for the hook.
+- Only 2–4 effects per video, 1.5–4 s each.
 
-## Skill mrtkeyword (`/mrtkeyword`, cài 2026-11-27, Phúc Anh MRT)
-Dựng tự động từ A→Z bằng Remotion: nghe lời → cắt vấp → chia đoạn 3,5–9 s → mỗi đoạn một "keyword" hiệu ứng (62 cái có code: text-behind, locked-on, glass-counter, task-list, check-stamp, messages, led-sign, cta-circle…) → phụ đề, SFX, ảnh bìa, caption FB/TikTok.
-Hướng dẫn máy này nằm đầu `~/.claude/skills/mrtkeyword/SKILL.md` (env, thư mục E:, tốc độ CPU).
-- **Khi nào dùng**: user muốn video "nhiều hiệu ứng, kiểu TikTok keyword", hoặc chỉ có file giọng đọc, hoặc nói `/mrtkeyword`, "dựng video này". Mặc định "Clips của Thiên" vẫn dùng vedit pipeline.
-- **Phong cách riêng** (nền cam, Montserrat Black trắng/vàng viền navy, phụ đề 2–4 chữ) khác style Thiên (header Anton vàng). Không trộn chữ của 2 hệ trên cùng một video; muốn mượn hiệu ứng thì mượn từng keyword.
-- **Đầu vào phải sạch (chưa in chữ)**: video đã có chữ thì hiệu ứng đè lên và bộ dò mặt bị lệch (đã thấy khi thử trên Ca-phe-Honey).
-- **Highlight 1–2 phút**: skill không tự chọn ý hay → tự chọn rồi `--remove-words`, hoặc cắt trước bằng vedit rồi `--no-cut`.
-- Kế hoạch `work/plan.json`: cue = từ Whisper nghe được (kể cả sai chính tả), `fix` sửa phụ đề (vd "đặt"→"đạt", "ấm"→"ẩm", "sưng muối"→"sương muối"). 6–10 keyword/phút, ≥ 3 layout, không lặp liền. Sau `build_data` luôn chạy `sfx_plan` và bỏ event đến khi hết ⚠ "quá dày".
-- Sau render có thể chạy thêm `polish.py --no-bar` nếu muốn whip/shake, nhưng thường không cần (đã đủ động).
-- Bản thử: `E:/vedit-work/mrt-test/mrt-test.mp4` (24 s, locked-on + glass-counter + check-stamp).
+## mrtkeyword skill (`/mrtkeyword`, installed 2026-11-27, by Phúc Anh MRT)
+Automatic A→Z editing with Remotion: transcribe → cut stumbles → split into 3.5–9 s segments → one keyword effect per
+segment (62 coded effects: text-behind, locked-on, glass-counter, task-list, check-stamp, messages, led-sign,
+cta-circle…) → captions, SFX, cover image, FB/TikTok caption.
+Machine notes are at the top of `~/.claude/skills/mrtkeyword/SKILL.md` (env vars, E: folders, CPU speed).
+- **When**: the user wants "many effects, TikTok keyword style", or has only a voice file, or says `/mrtkeyword`,
+  "dựng video này" (build this video). The default Thien style still uses the vedit pipeline.
+- **Its own style** (orange background, white/yellow Montserrat Black with navy outline, 2–4-word captions) differs from
+  the Thien style (yellow Anton headers). Never mix the two text systems in one video; borrow single effects only.
+- **Input must be clean (no burned-in text)**: on a video with text, its effects cover the text and face detection
+  drifts (seen when tested on Ca-phe-Honey).
+- **1–2 min highlights**: the skill does not choose the best parts → choose them and use `--remove-words`, or cut first
+  with vedit and run with `--no-cut`.
+- Plan file `work/plan.json`: a cue = the word as Whisper heard it (even misspelled); `fix` corrects captions (e.g.
+  "đặt"→"đạt", "ấm"→"ẩm", "sưng muối"→"sương muối"). 6–10 keywords/min, ≥ 3 layouts, no immediate repeats. After
+  `build_data` always run `sfx_plan` and remove events until no "quá dày" (too dense) ⚠ remains.
+- After render, `polish.py --no-bar` can add whip/shake, but usually it is lively enough already.
+- Test output: `E:/vedit-work/mrt-test/mrt-test.mp4` (24 s, locked-on + glass-counter + check-stamp) — may have been deleted.
 
-## Điều khiển app desktop (CapCut…) bằng agent-desktop (cài 2026-11-27)
-`E:/vedit-models/agent-desktop/agent-desktop.exe` (Vercel Labs, v1.3.1) đọc cây accessibility của app → JSON có `ref` cho từng nút, rồi click/set-value theo ref. **Rẻ hơn nhiều so với computer use bằng ảnh chụp**, không chiếm chuột (headless).
-- Vòng lặp: `snapshot --app CapCut.exe -i --compact` (app nặng: `--skeleton` trước rồi `--root <ref>`) → `click '<ref>'` → snapshot lại để kiểm.
-- Ref chỉ dùng cho snapshot vừa lấy; UI đổi thì snapshot mới. Cửa sổ thu nhỏ → `restore --app CapCut.exe` trước.
-- **Đã thử 2026-11-29 trên CapCut 9.9: giao diện CapCut (Qt/Lynx tự vẽ) KHÔNG mở cây UIA**: snapshot chỉ thấy 1 node `window`, kể cả với `--timeout-ms 30000`. Vì vậy agent-desktop chỉ dùng để `launch` / `list-windows` / `restore` CapCut; thao tác bên trong CapCut phải dùng computer use (ảnh). `launch` cần path kiểu Windows: `launch 'C:\Users\Admin\AppData\Local\CapCut\Apps\<ver>\CapCut.exe' --activate`.
-- Mẹo rẻ hơn chụp ảnh: muốn biết CapCut có tính năng nào không thì grep chuỗi giao diện trong `%LOCALAPPDATA%/CapCut/Apps/<ver>/Resources/po/vi-VN.po` (hoặc `en.po`).
-- Quy tắc CapCut ở mục trên vẫn giữ (tránh Pro, bỏ tick đồng bộ cloud, không chia sẻ).
+## Driving desktop apps (CapCut…) with agent-desktop (installed 2026-11-27)
+`E:/vedit-models/agent-desktop/agent-desktop.exe` (Vercel Labs, v1.3.1) reads an app's accessibility tree → JSON with a
+`ref` per control, then click/set-value by ref. **Much cheaper than screenshot computer use**, and headless (no mouse).
+- Loop: `snapshot --app CapCut.exe -i --compact` (heavy apps: `--skeleton` first, then `--root <ref>`) → `click '<ref>'`
+  → snapshot again to verify.
+- A ref is valid only for the snapshot it came from; after UI changes take a new snapshot. Minimised window →
+  `restore --app CapCut.exe` first.
+- **Tested 2026-11-29 on CapCut 9.9: CapCut's UI (self-drawn Qt/Lynx) exposes NO UIA tree**: a snapshot shows one
+  `window` node, even with `--timeout-ms 30000`. So agent-desktop is only used to `launch` / `list-windows` / `restore` /
+  `close-app` CapCut; work inside CapCut uses computer use (screenshots). `launch` needs a Windows path:
+  `launch 'C:\Users\Admin\AppData\Local\CapCut\Apps\<ver>\CapCut.exe' --activate`.
+- Cheaper than screenshots for "does CapCut have feature X?": grep the UI strings in
+  `%LOCALAPPDATA%/CapCut/Apps/<ver>/Resources/po/vi-VN.po` (or `en.po`).
+- The CapCut rules above still apply (avoid Pro, untick cloud sync, never share).
 
-## Đóng gói sang máy khác
-`python house/make_kit.py` → `E:\Claude Edit Video\VIDEO-SKILLS-KIT.md`: một file .md tự chứa (link 3 repo đã ghim commit + toàn bộ file house, style, patch nhúng nguyên văn + sở thích user + các bước cài). Gửi file đó cho agent trên máy mới là nó tự cài lại. **Sửa bất kỳ file house/style nào thì chạy lại make_kit.py.**
+## Packing for another machine
+`python house/make_kit.py` → `OUT/VIDEO-SKILLS-KIT.md`: one self-contained .md (3 repos pinned to commits + all house
+files, style guide and patch embedded verbatim + user preferences + install steps). Give that file to an agent on the
+new machine and it reinstalls everything. **After editing any house/style file, run make_kit.py again.**
 
-## Chỉnh ánh mắt / thay trang phục (tra 2026-11-29)
-- **Chỉnh hướng nhìn về máy quay**: CapCut 9.9 PC có sẵn tính năng **"Giao tiếp bằng ánh mắt"** (Eye contact). Nó chỉ áp cho nhân vật chính, có thể chỉ "áp dụng một phần", và cần thấy rõ mặt. Không skill nào trong vedit/effects/mrtkeyword làm được việc này. Làm trong CapCut trước (bằng computer use, chỉ khi user yêu cầu), xuất ra rồi mới edit style Thiên.
-- **Thay trang phục trong video có sẵn**: CapCut không có tính năng này (tính năng "quần áo" của CapCut là tạo ảnh/video người mẫu từ ảnh sản phẩm). Cần dịch vụ AI tạo video (Runway Aleph, Luma Modify, Kling) cho từng đoạn ngắn; máy này không đủ GPU để chạy bản mã nguồn mở (Wan VACE).
+## Gaze correction / changing clothes (researched 2026-11-29)
+- **Gaze to camera**: CapCut 9.9 PC has **"Giao tiếp bằng ánh mắt"** (Eye contact). It applies to the main person only,
+  may report "applied partially", and needs a clearly visible face. No skill in vedit/effects/mrtkeyword can do this.
+  Do it in CapCut first (computer use, only when the user asks), export, then edit in the Thien style.
+- **Changing clothes in an existing video**: CapCut cannot (its "clothes" feature generates model photos/videos from
+  product images). It needs an AI video service (Runway Aleph, Luma Modify, Kling) per short segment; this machine has
+  too little GPU for the open-source option (Wan VACE).
 
-## Bài học video quay dọc bằng điện thoại (BaoHiem-KOC, 2026-11-29)
-- **Chỉnh ánh mắt CapCut đã chạy thật** (CapCut 9.9, nhãn **Free**): Nhập → kéo xuống timeline → chọn clip → Video › Cơ bản → cuộn xuống tích "Giao tiếp bằng ánh mắt" (~20 s cho 58 s) → Xuất (bỏ tick đồng bộ không gian, đóng popup chia sẻ). Xuất ra 1080×1920, cùng độ dài với gốc → dùng luôn transcript của bản gốc, chỉ đổi `src` sang file đã chỉnh. Tạo dự án mới hiện cảnh báo "Dung lượng ổ đĩa không đủ" (C: đầy) → bấm Tiếp tục. Nút Xuất nằm ngay trái nút thu nhỏ: chụp ảnh full-scale trước khi bấm.
-- **Nguồn dọc**: `plan` giờ tự dò mặt ở 360×640 (trước đây ép 640×360 → báo NO FACE mọi clip).
-- **Mặt cận, nằm giữa khung**: keyword y 0.53 đè cằm/miệng. Từ 2026-11-29 layout guard tự xử lý (R2/R6), không cần đặt `y` / `y0` bằng tay nữa.
-- **Video tối/xám**: `project.json` nhận `"color"` (ghi đè contrast/saturation/brightness/gamma). Mức đã duyệt: `{"contrast":1.05,"saturation":1.18,"brightness":0.02,"gamma":1.12}`; thử trước bằng ffmpeg `eq` trên 1 khung.
-- **polish.py khi keyword không ở dải giữa**: tự dò sẽ trượt → lấy mốc từ `edl.json` (flash.png `at+0.06` = cuts, sfx/pop.wav `at` = hits) và truyền `--cuts/--hits`.
-- Video ngắn viral (< 60 s): giữ gần hết nội dung, đưa câu kêu gọi mạnh nhất lên làm hook; cảnh báo "outside 1-2 min" của build có thể bỏ qua.
-- **Xuất lại bản chỉnh ánh mắt (2026-11-29)**: dự án CapCut (vd "1129") vẫn giữ hiệu ứng eye contact sau khi thư mục làm việc bị xoá; chỉ cần đặt lại file nguồn đúng đường dẫn cũ rồi mở dự án → Xuất. Trong hộp Xuất, tắt "Xóa hình mờ" (nhãn Pro) thì mới xuất được. Khi CapCut còn mở, nó khoá file nguồn và file xuất (không `mv` được): `cp` ra rồi `agent-desktop close-app CapCut.exe`.
+## Lessons from phone-shot vertical video (BaoHiem-KOC, 2026-11-29)
+- **CapCut eye contact works** (CapCut 9.9, labelled **Free**): "Nhập" (Import) → drag to timeline → select the clip →
+  Video › "Cơ bản" (Basic) → scroll down, tick "Giao tiếp bằng ánh mắt" (~20 s for 58 s) → "Xuất" (Export) (untick
+  cloud sync, close the share popup). Output is 1080×1920 with the same length as the source → reuse the source
+  transcript and only point `src` at the corrected file. A new project shows "Dung lượng ổ đĩa không đủ" (not enough
+  disk space; C: is full) → click "Tiếp tục" (Continue). The Export button is just left of the minimise button: take a
+  full-scale screenshot before clicking.
+- **Vertical sources**: `plan` now detects faces at 360×640 (it used to force 640×360 → NO FACE on every clip).
+- **Close-up face in the middle of the frame**: a keyword at y 0.53 covered the chin/mouth. Since 2026-11-29 the layout
+  guard handles this (R2/R6); no manual `y` / `y0` needed.
+- **Dark/grey video**: `project.json` accepts `"color"` (overrides contrast/saturation/brightness/gamma). Approved values:
+  `{"contrast":1.05,"saturation":1.18,"brightness":0.02,"gamma":1.12}`; test first with ffmpeg `eq` on one frame.
+- **polish.py when keywords are not in the middle band**: auto-detection misses → take the times from `edl.json`
+  (flash.png `at+0.06` = cuts, sfx/pop.wav `at` = hits) and pass `--cuts/--hits`.
+- Short viral videos (< 60 s): keep almost all content, move the strongest call to action up as the hook; the build
+  warning "outside 1-2 min" can be ignored.
+- **Re-exporting the eye-contact version (2026-11-29)**: the CapCut project (e.g. "1129") keeps the eye-contact effect
+  after the work folder is deleted; put the source file back at its old path, open the project → Export. In the
+  export dialog, switch off "Xóa hình mờ" (labelled Pro) or the export does not start. While CapCut is open it locks
+  the source and the exported file (`mv` fails): `cp` them, then `agent-desktop close-app CapCut.exe`.
+`````
+
+
+### `vedit/house/GLOSSARY.md`
+<!-- FILE: vedit/house/GLOSSARY.md -->
+`````markdown
+# Glossary: terms used in the house video docs
+
+Every house document (`PLAYBOOK.md`, `KIT_HEADER.md`, `../styles/thien-talking-head-vn.md`) uses these terms with exactly
+these meanings. One term per thing. Vietnamese words in the docs are either content (subtitle text, filler words,
+UI labels of Vietnamese-language apps) or the original name of something; each is glossed in English where it appears.
+
+## People and places
+
+| Term | Meaning |
+|---|---|
+| **user** | The person the videos are made for. Speaks Vietnamese. **Always reply to the user in Vietnamese**, in plain words. |
+| **agent** | The AI coding agent running these tools (Claude Code, Codex, Cursor, ...). |
+| **house** | The folder `vedit/house/`: this user's own pipeline, rules and docs on top of the third-party `vedit` skill. |
+| **Thien style** | The default visual style, analysed from the reference video "Clips của Thiên" (Thien's Clips). Spec: `../styles/thien-talking-head-vn.md`. |
+| **MODELS** | Folder for models, virtual environments and caches. Env var `VEDIT_MODELS`. Original machine: `E:/vedit-models`. |
+| **WORK** | Folder holding one **work folder** per video. Env var `VEDIT_WORK`. Original machine: `E:/vedit-work`. |
+| **work folder** | `WORK/<Name>/`: everything for one video (copied source, transcript, `project.json`, render cache, graphics, sounds). Deleted with `pipeline.py done` once the final video exists. |
+| **OUT** | Folder for finished videos. Env var `VEDIT_OUT`. Original machine: `E:/AI Builder/Claude Edit Video`. |
+| **SK** | The agent's skills folder (Claude Code: `~/.claude/skills`; Codex: `~/.agents/skills`). |
+
+## Pipeline objects
+
+| Term | Meaning |
+|---|---|
+| **pipeline** | `house/pipeline.py`, the CLI that runs all steps for one video. |
+| **step** | One pipeline command: `new`, `fetch`, `analyze`, `plan`, `build`, `assets`, `render`, `qa`, `check`, `done` (`all` = plan → build → assets → render → qa). |
+| **source** | The input video (`src` in `project.json`). |
+| **transcript** | Whisper output with numbered words: `src.edit/transcript.main.txt`. |
+| **word index** | The number of a word in the transcript (`#120`). Most `project.json` fields point at word indices. |
+| **project.json** | The per-video edit plan written by the agent: ranges, sections, keywords, pills, fixes, style overrides. |
+| **range** | `[first_word, last_word]`: a span of speech kept in the final video. Ranges are listed in story order. |
+| **clip** | A piece of a range after `plan` splits it at sentence ends, removed words and long pauses (~3 s each). |
+| **EDL** | Edit decision list, `edl.json`: the clips and overlays that `vedit` renders with ffmpeg. |
+| **hook** | The first 0–3 s: the strongest question or claim, placed first even if it comes late in the source. |
+| **section** | One topic of the video. Shown as a **header**. |
+| **header** | Yellow Anton title at the top of the frame for the whole section. |
+| **keyword** | A big pop-up word or phrase (1–3 words, upper case) with a small line above it and an emoji/icon beside it, shown 1.5–3 s while the speaker says it. |
+| **small line** | The short white line above a keyword (`small` in `project.json`). |
+| **pills** | Rounded dark list items with a yellow border, used when the speaker lists things. |
+| **card** | Full-screen infographic for numbers and comparisons. |
+| **captions** | Karaoke subtitles: white Montserrat, the spoken word highlighted yellow. Also exported as `.srt`. |
+| **filler** | A hesitation sound or empty word that `plan` removes (Vietnamese: ờ, ơ, ừ, ừm, ờm, ậm, um, uh; "à / thì / kiểu" when standing alone). |
+| **stutter** | The same word said twice in a row ("là là"); `plan` keeps one. |
+| **pause** | Silence between words. Kept at most **0.25 s** (`style.max_pause`). |
+| **punch-in / zoom** | Alternating scale between clips (1.0 ↔ 1.15) to hide jump cuts. |
+| **crop_x / cx** | Horizontal centre of the 9:16 crop, 0–1 of the source width. |
+| **face box** | Haar-cascade face rectangle (brow to chin), widened 25 % up for hair and 3 % down. |
+| **NO FACE clip** | A clip where face detection found nothing (hand close-up, product shot): the agent must look at the frame and set `crop`. |
+| **flash** | Short white flash (~0.2 s) plus whoosh at a section change. |
+| **SFX** | Short sound effects, synthesized by `sfxlib.py` (29 sounds, no copyright issues). |
+| **meaning SFX** | The sound chosen for a keyword from its emoji or word (money → cash, health → heartbeat, risk → alarm, ...). |
+| **ambience** | A quiet background sound bed (rain, wind, birds, ocean, clock, heart), max 12 s. |
+| **music bed** | Synthesized lo-fi music (`lofi.py`), volume ~0.09 with ducking under speech. |
+
+## Checks and outputs
+
+| Term | Meaning |
+|---|---|
+| **layout guard** | `layout.py`, run inside `build`: rules R1–R8 that stop overlapping text, text on faces and text off-screen. Writes `layout_report.txt`. |
+| **R1 … R8** | The layout rules, defined in `PLAYBOOK.md` › "Mandatory rules". |
+| **safe zone** | The area not covered by TikTok/Reels/Shorts UI: above 84 % of the height and left of 90 % of the width. |
+| **QA** | `qa.py` (`pipeline.py qa`): checks real frames of the rendered video for text-on-text, image-on-text, text-on-face and safe-zone violations. Must print `QA PASS`. |
+| **contact sheet** | A grid of output frames at chosen times (`pipeline.py check WORK t1 t2 ...`). The agent reads it as an image: the visual check. |
+| **render modes** | `render --draft` (x264 veryfast, for fix loops), `render` (final, x264 slow, smallest file), `render --hq` (veryfast CRF 14, input for `polish.py`). |
+| **final video** | `OUT/<Name>_9x16.mp4` plus `<Name>_9x16.srt`. Variants: `_Motion` (polish.py), `_CapCut`, `_MRT` (mrtkeyword). |
+| **publish kit** | `<Name>_publish.md` next to a short: titles, caption, hashtags, thumbnail. |
+| **Step 0** | Skill selection before any video job (`PLAYBOOK.md` › "Step 0"). Called "Bước 0" in older notes and in the user's words. |
+| **kit** | `VIDEO-SKILLS-KIT.md`: one self-contained file that reinstalls everything on another machine (`make_kit.py`). |
+
+## Other skills
+
+| Term | Meaning |
+|---|---|
+| **vedit** | Third-party base skill (MIT, Angelito P. Decatoria III): EDL renderer, Whisper, captions. |
+| **effects** | Third-party skill: 51 face-tracking effects. |
+| **mrtkeyword** | Third-party skill (Phúc Anh MRT): Remotion-based auto editor, 62 keyword effects, its own orange style. |
+| **agent-desktop** | Third-party CLI (Vercel Labs) that drives desktop apps through the accessibility tree. CapCut 9.9 exposes no tree, so it is only used to launch, restore and close CapCut. |
+| **computer use** | Screenshot-and-click control of the desktop. Used inside CapCut. |
+| **CapCut eye contact** | CapCut's free "Giao tiếp bằng ánh mắt" (Eye contact) feature that redirects the speaker's gaze to the camera. |
+| **fast-anything** | Speed method/skill: measure, fix only the hot 5 %, prove identical output. |
+`````
+
+
+### `vedit/house/LICENSE`
+<!-- FILE: vedit/house/LICENSE -->
+`````text
+MIT License
+
+Copyright (c) 2026 Lục Việt Linh
+
+Scope: the files in this folder (vedit/house/: pipeline.py, layout.py, qa.py, sfxlib.py, polish.py, gfx.py, lofi.py,
+make_kit.py, PLAYBOOK.md, GLOSSARY.md, KIT_HEADER.md, project.template.json, examples/, vedit-local.patch) and
+vedit/styles/thien-talking-head-vn.md. The base skill "vedit" (Copyright (c) 2026 Angelito P. Decatoria III, MIT) and
+the other third-party skills (effects, mrtkeyword, agent-desktop, fast-anything) keep their own licences.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 `````
 
 
 ### `vedit/styles/thien-talking-head-vn.md`
 <!-- FILE: vedit/styles/thien-talking-head-vn.md -->
 `````markdown
-# Style: "Clips của Thiên" — talking-head dọc tiếng Việt, motion-text dày đặc
+# Style: "Clips của Thiên" (Thien style) — Vietnamese vertical talking head, dense motion text
 
-Phân tích từ video mẫu `CLIPS CỦA THIÊN.mp4` (1080×1920, 30fps, 1:55, −14 LUFS). Dùng làm style mặc định khi
-user này gửi video talking-head để edit.
+Analysed from the reference video `CLIPS CỦA THIÊN.mp4` (1080×1920, 30 fps, 1:55, −14 LUFS). Default style when this
+user sends a talking-head video to edit. Terms: `../house/GLOSSARY.md`. How to build it: `../house/PLAYBOOK.md`.
+On-screen text is Vietnamese; English glosses are in brackets.
 
-## 1. Định dạng & nhịp
-- **9:16, 1080×1920, 30fps.** Một người nói thẳng vào camera (điện thoại/webcam), ngồi bàn, nền phòng làm việc.
-- **Cắt cực sát:** không còn khoảng lặng nào > 0.45s; đa số khoảng nghỉ giữa câu 0.12–0.3s. Tốc độ ~3.8 từ/giây.
-  → `pad: [0.05, 0.10]`, cắt pause xuống ≤ 0.25s, bỏ hết "ờ, ừm", câu nói vấp/lặp (giữ take sau cùng).
-- **Jump cut ~3s/lần** (36 cut / 115s). Mỗi cut **đổi mức zoom xen kẽ**: 1.0 ↔ 1.15–1.25 (punch-in mạnh, mặt to
-  chiếm ~45% khung). Thỉnh thoảng zoom nhẹ ra (0.95–1.0) để thay đổi.
-- **Chuyển đoạn lớn** (đổi chủ đề, ví dụ "Giá bán thế nào?") dùng **flash trắng** ngắn (~0.2s) + whoosh.
+## 1. Format and pacing
+- **9:16, 1080×1920, 30 fps.** One person talking straight to the camera (phone/webcam), seated at a desk, office background.
+- **Very tight cuts:** no pause > 0.45 s; most gaps between sentences 0.12–0.3 s. Speech rate ~3.8 words/s.
+  → `pad: [0.05, 0.10]`, pauses cut to ≤ 0.25 s, all fillers ("ờ, ừm") and stumbled/repeated sentences removed (keep the last take).
+- **Jump cut every ~3 s** (36 cuts / 115 s). Each cut **alternates the zoom**: 1.0 ↔ 1.15–1.25 (strong punch-in, face
+  ~45 % of the frame). Occasionally a slight zoom out (0.95–1.0) for variety.
+- **Section changes** (new topic, e.g. "Giá bán thế nào?" [What's the price?]) use a short **white flash** (~0.2 s) + whoosh.
 
-## 2. Hệ thống chữ (3 tầng, luôn có chữ trên màn hình)
-| Tầng | Vị trí | Font / màu | Hành vi |
+## 2. Text system (3 layers; there is always text on screen)
+| Layer | Position | Font / colour | Behaviour |
 |---|---|---|---|
-| **Tiêu đề đoạn (header)** | trên cùng, ~5–12% chiều cao | Anton (condensed đậm), **vàng #FFD400**, viền đen dày + bóng | Đứng yên suốt cả đoạn, đổi khi sang ý mới. Hook: 2 dòng câu hỏi ("SKILL EDIT VIDEO / LẤY Ở ĐÂU?") + 1 dòng phụ trắng nhỏ Montserrat ("Share free cho tất cả mọi người") |
-| **Keyword pop-up** | ngang ngực, **không đè mặt/phụ đề** (máy tự chọn: 78% → 53% → 86% → 30%) | Dòng nhỏ trắng Anton ở trên ("CÓ CÁI", "TIẾP TỤC") + **từ khoá to** Anton vàng (hoặc **xanh dương #1E90FF** cho ý trái ngược/nhấn mạnh: "GIỮ NGUYÊN", "NGƯNG DRAMA", "= KHÔNG THƯƠNG MẠI") | Pop scale-in, hiện 1.5–3s đúng lúc nói từ đó, kèm **1 icon/emoji 3D** bên phải (🚀 nâng cấp, 🔒 giữ nguyên, 💸 tốn phí, 🎁 free, 📁 bộ skill, ✂️ edit) |
-| **Phụ đề (captions)** | ~60% chiều cao (giữa-dưới, ngay dưới keyword) | Montserrat ExtraBold, **trắng**, chữ thường, viền/bóng đen mảnh; **từ đang nói tô vàng #FFD400** | 2–3 từ/lần, karaoke từng từ, không nền hộp |
+| **Header** (section title) | top, ~5–12 % of the height | Anton (bold condensed), **yellow #FFD400**, thick black outline + shadow | Stays for the whole section, changes with the topic. Hook: a 2-line question ("SKILL EDIT VIDEO / LẤY Ở ĐÂU?" [where to get them?]) + 1 small white Montserrat sub-line ("Share free cho tất cả mọi người" [free for everyone]) |
+| **Keyword pop-up** | chest height, **never over the face or captions** (the layout guard chooses the position) | Small white Anton line above ("CÓ CÁI" [there is], "TIẾP TỤC" [continue]) + **big keyword** in yellow Anton (or **blue #1E90FF** for contrast/emphasis: "GIỮ NGUYÊN" [keep as is], "NGƯNG DRAMA" [stop the drama], "= KHÔNG THƯƠNG MẠI" [= non-commercial]) | Pop scale-in, on screen 1.5–3 s exactly when the word is said, with **one 3D emoji/icon** on the right (🚀 upgrade, 🔒 keep, 💸 costs money, 🎁 free, 📁 skill pack, ✂️ edit) |
+| **Captions** | ~60 % of the height (middle-low, just below the keyword) | Montserrat ExtraBold, **white**, lower case, thin black outline/shadow; **the spoken word highlighted yellow #FFD400** | 2–3 words at a time, word-by-word karaoke, no background box |
 
-Quy tắc: số liệu và con số được tách thành keyword riêng cực to ("51", "8 SKILL", "= 1399").
+Rule: numbers get their own very large keyword ("51", "8 SKILL", "= 1399").
 
-## 3. Đồ hoạ phụ (b-roll đồ hoạ, không dùng footage ngoài)
-- **Chip/thẻ** bo góc nền xanh đen viền vàng, nhãn nhỏ "SKILL" + tên ("Edit A-Z", "Short dọc", "Hiệu ứng"),
-  xuất hiện lần lượt (stagger ~0.4s) khi liệt kê.
-- **Logo nền tảng** (TikTok, YouTube, Facebook, Instagram) pop từng cái theo lời nói.
-- **Mockup điện thoại profile + nút "LINK SKILL FREE"** góc trái khi nói "link ở bio" + keyword "LINK Ở BIO".
-- **Ảnh polaroid nhỏ** minh hoạ đồ vật (micro "MIC"), **meme/sticker** cảm xúc (mèo cầu xin khi "thông cảm một xíu nha"),
-  icon gạch chéo đỏ cho phủ định ("ngưng drama").
-- **Danh sách gạch đầu dòng dạng pill** (nền tối viền vàng): "Gói Claude Max", "Mua phông chữ".
-- **Infographic toàn màn hình** cho so sánh/số liệu: nền xanh đen (#0D1117) lưới mờ, tiêu đề Anton vàng, các thanh
-  bar (xám = mốc so sánh, vàng = sản phẩm, xanh lá = phương án), mỗi thanh trượt vào theo lời nói; vào/ra bằng
-  cross-dissolve qua mặt người nói (~0.5s).
+## 3. Supporting graphics (graphic b-roll, no outside footage)
+- **Chips/cards**: rounded, dark navy with a yellow border, small label "SKILL" + a name ("Edit A-Z", "Short dọc"
+  [vertical shorts], "Hiệu ứng" [effects]), appearing one by one (stagger ~0.4 s) during lists.
+- **Platform logos** (TikTok, YouTube, Facebook, Instagram) pop in one by one as they are named.
+- **Phone profile mock-up + "LINK SKILL FREE" button** on the left when saying "link ở bio" (link in bio) + keyword "LINK Ở BIO".
+- **Small polaroid photos** of objects (microphone "MIC"), emotion **memes/stickers** (a begging cat for "thông cảm một
+  xíu nha" [bear with me]), a red strike-through icon for negations ("ngưng drama").
+- **Pill bullet lists** (dark with yellow border): "Gói Claude Max" [Claude Max plan], "Mua phông chữ" [buy fonts].
+- **Full-screen infographic** for comparisons/numbers: dark navy background (#0D1117) with a faint grid, yellow Anton
+  title, bars (grey = reference, yellow = the product, green = the option), each bar sliding in as it is mentioned;
+  in/out with a ~0.5 s cross-dissolve over the speaker.
 
-## 4. Âm thanh
-- Loudness cuối **−14 LUFS**, giọng rõ, có nén.
-- **Nhạc nền lo-fi/chill rất nhỏ** (khoảng lặng giữa câu đo được −20 đến −30 dB) → `music.volume ≈ 0.08–0.12`, ducking bật.
-- **SFX**: whoosh ở chuyển đoạn / khi đồ hoạ lớn bay vào, pop nhỏ khi keyword/icon hiện (nhiều SFX nhưng nhỏ).
-- **SFX theo nghĩa** (bổ sung 2026-11-29): mỗi keyword kèm 1 âm minh hoạ đúng nghĩa (tiền → ka-ching, sức khỏe → nhịp tim,
-  rủi ro → còi báo, bất ngờ → glitch, số 1 → lấp lánh), chuyển đoạn = whoosh + impact trầm, pill = bubble cao dần;
-  có thể thêm âm nền ngoại cảnh (mưa, gió, chim, biển, đồng hồ). Không 2 âm trong 0,3 s.
-- **Không bao giờ**: 2 keyword cùng lúc, chữ đè mặt, chữ đè phụ đề, emoji đè chữ, chữ tràn mép (xem PLAYBOOK "Quy tắc bắt buộc").
+## 4. Sound
+- Final loudness **−14 LUFS**, clear compressed voice.
+- **Very quiet lo-fi/chill music** (measured −20 to −30 dB in the gaps) → `music.volume ≈ 0.08–0.12`, ducking on.
+- **SFX**: whoosh at section changes and when big graphics fly in, a small pop when a keyword/icon appears (many SFX, all quiet).
+- **Meaning SFX** (added 2026-11-29): each keyword gets one sound matching its meaning (money → ka-ching, health →
+  heartbeat, risk → alarm, surprise → glitch, number one → sparkle); section change = whoosh + low impact; pills =
+  rising bubbles; optional ambience (rain, wind, birds, ocean, clock). Never two sounds within 0.3 s.
+- **Never**: two keywords at once, text on the face, text on captions, an emoji on text, text over the frame edge (see
+  PLAYBOOK "Mandatory rules").
 
-## 5. Cấu trúc nội dung
-1. **Hook 0–3s**: câu hỏi lớn ở header + dòng lợi ích phụ ("Share free…"), đồ hoạ xuất hiện ngay từ giây 0.5.
-2. Thân bài chia **đoạn theo ý**, mỗi đoạn có header riêng ("BỘ RIÊNG 12 SKILL", "BỘ 51 SKILL EDIT VIDEO", "GIÁ BÁN THẾ NÀO?").
-3. CTA lồng giữa bài ("LINK Ở BIO"), cuối bài là cảm ơn + định hướng kênh ("SINH VIÊN · CỘNG ĐỒNG").
+## 5. Content structure
+1. **Hook 0–3 s**: a big question in the header + a benefit sub-line ("Share free…"), graphics from 0.5 s.
+2. Body split into **sections by idea**, each with its own header ("BỘ RIÊNG 12 SKILL" [a separate pack of 12 skills],
+   "BỘ 51 SKILL EDIT VIDEO" [51 video-editing skills], "GIÁ BÁN THẾ NÀO?" [what's the price?]).
+3. A call to action in the middle ("LINK Ở BIO" [link in bio]); the end is a thank-you + channel direction
+   ("SINH VIÊN · CỘNG ĐỒNG" [students · community]).
 
-## 6. Cách dựng bằng vedit
-Bản làm được ngay:
+## 6. Building it with vedit
+Works as is:
 ```json
 "output": {"aspect": "9:16", "width": 1080, "height": 1920, "fps": 30},
 "pad": [0.05, 0.10],
@@ -652,14 +862,15 @@ Bản làm được ngay:
           "music": {"path": "<lofi.mp3>", "volume": 0.1, "duck": true}},
 "transition": {"type": "none"}
 ```
-- Clip xen kẽ `"zoom": 1.0` / `"zoom": 1.2` (`"punchin": false`), `focus` vào mặt.
-- Header = overlay `text` position `top`, color `#FFD400`, kéo dài cả đoạn; keyword = overlay `text` `center`.
-- Icon/logo/mockup = overlay `image` `pip` (PNG nền trong) + overlay `audio` pop.wav (tạo bằng `vedit sfx`).
-- Infographic = render PNG/MP4 riêng (Pillow) rồi overlay `video`/`image` `full`.
-- Font: **Anton** và **Montserrat ExtraBold** có đủ dấu tiếng Việt. KHÔNG dùng Bebas Neue / Poppins / Archivo (thiếu dấu).
+- Alternate clips `"zoom": 1.0` / `"zoom": 1.2` (`"punchin": false`), `focus` on the face.
+- Header = `text` overlay, position `top`, colour `#FFD400`, lasting the whole section; keyword = `text` overlay `center`.
+- Icons/logos/mock-ups = `image` overlay `pip` (transparent PNG) + `audio` overlay pop.wav (made with `vedit sfx`).
+- Infographic = a separate PNG/MP4 rendered with Pillow, then a `video`/`image` overlay `full`.
+- Fonts: **Anton** and **Montserrat ExtraBold** have full Vietnamese diacritics. Do NOT use Bebas Neue / Poppins /
+  Archivo (missing diacritics).
 
-Đã vá vedit (text overlay có font/xy/pop/outline, image overlay có xy/pop) và đóng gói toàn bộ quy trình thành
-`house/pipeline.py`. **Cách làm từng bước: `house/PLAYBOOK.md`.**
+vedit has been patched (text overlays accept font/xy/pop/outline, image overlays accept xy/pop) and the whole process
+is packaged as `house/pipeline.py`. **Step by step: `house/PLAYBOOK.md`.**
 `````
 
 
@@ -700,7 +911,7 @@ SKILL = HOUSE.parent
 VEDIT = [sys.executable, str(SKILL / "scripts/vedit.py")]
 os.environ.setdefault("VEDIT_MODELS", "E:/vedit-models")  # C: is nearly full — keep models on E:
 WORK_ROOT = Path(os.environ.get("VEDIT_WORK", "E:/vedit-work"))
-OUT_DIR = os.environ.get("VEDIT_OUT", "E:/Claude Edit Video")  # finished videos go here
+OUT_DIR = os.environ.get("VEDIT_OUT", "E:/AI Builder/Claude Edit Video")  # finished videos go here
 
 YEL, BLUE = "#FFD400", "#2E9BFF"
 MAX_PAUSE = 0.25  # longest pause kept inside a clip (s); project style.max_pause overrides
@@ -785,20 +996,20 @@ def cmd_plan(wd):
     for i, w in enumerate(ws):
         n = norm(w["text"])
         if not n:
-            skip.add(i), why.setdefault(i, "rỗng")
+            skip.add(i), why.setdefault(i, "empty")
         elif n in FILLERS_VI or w.get("filler") == "hard":
-            skip.add(i), why.setdefault(i, "ậm ừ")
+            skip.add(i), why.setdefault(i, "filler")
         elif n in FILLERS_SOFT_VI and (i == 0 or ws[i]["start"] - ws[i - 1]["end"] > 0.15) and \
                 (i + 1 >= len(ws) or ws[i + 1]["start"] - ws[i]["end"] > 0.15):
-            skip.add(i), why.setdefault(i, "ậm ừ (đứng riêng)")
+            skip.add(i), why.setdefault(i, "filler (standing alone)")
         elif i + 1 < len(ws) and n == norm(ws[i + 1]["text"]) and len(n) <= 6 and \
                 ws[i + 1]["start"] - w["end"] < 0.6:
-            skip.add(i), why.setdefault(i, "lặp từ")
+            skip.add(i), why.setdefault(i, "stutter")
     for i in sorted(skip):
         if i in why and any(a <= i <= b for a, b in pj["ranges"]):
-            print(f"  bỏ #{i} '{ws[i]['text']}' ({why[i]})")
+            print(f"  drop #{i} '{ws[i]['text']}' ({why[i]})")
     # words with empty text (fix -> "") still carry audio: keep them in place but never start/end a clip on them
-    silent_text = {i for i in skip if why.get(i) == "rỗng"}
+    silent_text = {i for i in skip if why.get(i) == "empty"}
     skip -= silent_text
     (wd / "dropped.json").write_text(json.dumps(sorted(skip)), encoding="utf-8")
 
@@ -827,7 +1038,7 @@ def cmd_plan(wd):
         for i in range(a, b + 1):
             d = ws[i]["end"] - ws[i]["start"]
             if i not in skip and d > 0.9 and len(norm(ws[i]["text"])) <= 4:
-                print(f"  ⚠ #{i} '{ws[i]['text']}' kéo dài {d:.1f}s (có thể là 'ờ' dính chữ) -> cân nhắc 'drop'")
+                print(f"  ⚠ #{i} '{ws[i]['text']}' held {d:.1f}s (may hide an 'ờ' filler) -> consider 'drop'")
 
     face = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
     prof = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
@@ -960,7 +1171,7 @@ def cmd_build(wd):
         sfx_ev.append({"type": "audio", "path": f"sfx/{name}.wav", "at": round(max(0, at), 3), "volume": vol,
                        "prio": prio})
 
-    # ---- geometry for the layout guard (rules R1-R7 in layout.py / PLAYBOOK "Quy tắc bố cục")
+    # ---- geometry for the layout guard (rules R1-R7 in layout.py / PLAYBOOK "Mandatory rules")
     sw, sh = layout.src_dims(pj["src"])
     secs = pj.get("sections", [])
     starts = [0.0 if i == 0 else T(s["from"]) for i, s in enumerate(secs)]
@@ -1013,7 +1224,7 @@ def cmd_build(wd):
         y0 = pl.get("y0", round(c1 + 0.04, 3))
         rows = max(1, min(n, int((layout.SAFE_BOTTOM - 0.028 - y0) / step + 1e-6) + 1))
         if rows < n:
-            rep.add(f"R6 pills: chỉ đủ chỗ {rows} dòng dưới phụ đề -> chạy cuốn chiếu ({n} mục)")
+            rep.add(f"R6 pills: room for only {rows} rows below the captions -> rolling ({n} items)")
         times = [T(w) for w, _, _ in pl["items"]]
         pill_boxes.append((times[0], t_end, y0 - 0.035, y0 + step * (rows - 1) + 0.035))
         names = []
@@ -1085,8 +1296,8 @@ def cmd_build(wd):
         e = dict(e)
         e.pop("prio")
         ov.append(e)
-    (wd / "layout_report.txt").write_text("\n".join(rep) or "(không có xung đột)", encoding="utf-8")
-    print(f"layout: {len(rep)} điều chỉnh -> {wd / 'layout_report.txt'}")
+    (wd / "layout_report.txt").write_text("\n".join(rep) or "(no conflicts)", encoding="utf-8")
+    print(f"layout: {len(rep)} adjustments -> {wd / 'layout_report.txt'}")
     (wd / "gfx_spec.json").write_text(json.dumps(gfx, ensure_ascii=False, indent=1), encoding="utf-8")
     (wd / "edl.json").write_text(json.dumps(edl, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(edl_clips)} clips, duration {D:.1f}s, {len(ov)} overlays, {len(gfx)} graphics")
@@ -1138,7 +1349,7 @@ def cmd_qa(wd):
     """Layout QA on the rendered video (qa.py): text-vs-text and text-vs-face on real frames."""
     r = subprocess.run([sys.executable, HOUSE / "qa.py", wd])
     if r.returncode:
-        print("QA FAIL -> sửa project.json (y / dur / bỏ keyword) rồi build+assets+render lại. Chi tiết:", Path(wd) / "qa_report.txt")
+        print("QA FAIL -> fix project.json (y / dur / drop a keyword), then build + assets + render again. Details:", Path(wd) / "qa_report.txt")
 
 
 def cmd_done(wd):
@@ -1149,18 +1360,18 @@ def cmd_done(wd):
     wd = Path(wd).resolve()
     root = WORK_ROOT.resolve()
     if wd == root or root not in wd.parents:
-        sys.exit(f"done: {wd} không nằm trong {root} -> không xoá")
+        sys.exit(f"done: {wd} is not inside {root} -> not deleted")
     out = Path(load(wd)["out"]).resolve()
     if wd in out.parents:
-        sys.exit(f"done: video kết quả {out} nằm trong thư mục làm việc -> không xoá")
+        sys.exit(f"done: the final video {out} is inside the work folder -> not deleted")
     if not out.exists() or out.stat().st_size < 100_000:
-        sys.exit(f"done: chưa có video kết quả {out} -> không xoá")
+        sys.exit(f"done: no final video at {out} -> not deleted")
     rep = wd / "qa_report.txt"
     if not rep.exists() or not rep.read_text(encoding="utf-8").startswith("QA PASS"):
-        sys.exit("done: QA chưa PASS -> không xoá (chạy pipeline.py qa trước)")
+        sys.exit("done: QA has not passed -> not deleted (run pipeline.py qa first)")
     size = sum(f.stat().st_size for f in wd.rglob("*") if f.is_file())
     shutil.rmtree(wd)
-    print(f"done: đã xoá {wd} ({size / 1e6:.0f} MB). Kết quả giữ ở {out}")
+    print(f"done: deleted {wd} ({size / 1e6:.0f} MB). Final video kept at {out}")
 
 
 def main():
@@ -1549,7 +1760,7 @@ print("ok", dur)
 Used by pipeline.py build. Every decision is written to WORK/layout_report.txt so you can see what moved/was dropped.
 All positions are fractions of the 1080x1920 frame; text xy = centre of the text.
 
-RULES (also in PLAYBOOK "Quy tắc bố cục" — keep both in sync):
+RULES (also in PLAYBOOK "Mandatory rules" — keep both in sync):
   R1  One keyword on screen at a time. A keyword that would still be showing when the next starts is shortened to end
       0.12 s before it; if that leaves < 1.0 s, the LATER keyword is dropped (report says which).
   R2  A keyword never shares a band with: the header block, the caption band, a pill stack that is on screen,
@@ -1698,9 +1909,9 @@ def choose_caption_pos(faces, rep, prefer=0.33):
         if hits == 0:
             break
     if best[0] != prefer:
-        rep.add(f"R4 phụ đề dời sang position {best[0]} (đè mặt {best[1]} clip)")
+        rep.add(f"R4 captions moved to position {best[0]} (over the face in {best[1]} clips)")
     elif best[1]:
-        rep.add(f"R4 phụ đề vẫn chạm mặt ở {best[1]} clip (không vị trí nào tốt hơn)")
+        rep.add(f"R4 captions still touch the face in {best[1]} clips (no better position)")
     return best[0]
 
 
@@ -1712,7 +1923,7 @@ def place_keywords(kws, T, clip_spans, faces, sections, sec_starts, D, cap_pos, 
     for kw in kws:
         t = T(kw["w"])
         if t is None:
-            rep.add(f"bỏ keyword '{kw['big']}': từ #{kw['w']} không có trong bản cắt")
+            rep.add(f"dropped keyword '{kw['big']}': word #{kw['w']} is not in the cut")
             continue
         items.append(dict(kw, t=t, dur=float(kw.get("dur", 2.2)), size=int(kw.get("size", default_size))))
     items.sort(key=lambda k: k["t"])
@@ -1723,10 +1934,10 @@ def place_keywords(kws, T, clip_spans, faces, sections, sec_starts, D, cap_pos, 
         if kept and kept[-1]["t"] + kept[-1]["dur"] + 0.12 > k["t"]:
             room = k["t"] - kept[-1]["t"] - 0.12
             if room >= 1.0:
-                rep.add(f"R1 rút '{kept[-1]['big']}' {kept[-1]['dur']:.1f}s -> {room:.1f}s (nhường '{k['big']}')")
+                rep.add(f"R1 shortened '{kept[-1]['big']}' {kept[-1]['dur']:.1f}s -> {room:.1f}s (makes room for '{k['big']}')")
                 kept[-1]["dur"] = room
             else:
-                rep.add(f"R1 bỏ '{k['big']}' (cách '{kept[-1]['big']}' chỉ {k['t'] - kept[-1]['t']:.1f}s)")
+                rep.add(f"R1 dropped '{k['big']}' (only {k['t'] - kept[-1]['t']:.1f}s after '{kept[-1]['big']}')")
                 continue
         kept.append(k)
 
@@ -1745,7 +1956,7 @@ def place_keywords(kws, T, clip_spans, faces, sections, sec_starts, D, cap_pos, 
     for k in kept:
         for p0, _, _, _ in pills:  # a keyword that starts before a pill list ends just before it (R6)
             if k["t"] < p0 < k["t"] + k["dur"] + 0.12 and p0 - k["t"] - 0.12 >= 1.0:
-                rep.add(f"R6 rút '{k['big']}' {k['dur']:.1f}s -> {p0 - k['t'] - 0.12:.1f}s (nhường pills)")
+                rep.add(f"R6 shortened '{k['big']}' {k['dur']:.1f}s -> {p0 - k['t'] - 0.12:.1f}s (makes room for pills)")
                 k["dur"] = p0 - k["t"] - 0.12
         t0, t1 = k["t"], k["t"] + k["dur"]
         # R3 — fit the width (big word + gap + emoji <= 90 %)
@@ -1755,10 +1966,10 @@ def place_keywords(kws, T, clip_spans, faces, sections, sec_starts, D, cap_pos, 
         while size > 140 and text_w(k["big"], size) + (icon_w + 0.02 if icon_w else 0) > fit:
             size -= 5
         if text_w(k["big"], size) + (icon_w + 0.02 if icon_w else 0) > fit:
-            rep.add(f"R3 bỏ '{k['big']}': quá dài cho 1 dòng (rút gọn chữ)")
+            rep.add(f"R3 dropped '{k['big']}': too long for one line (shorten the text)")
             continue
         if size != k["size"]:
-            rep.add(f"R3 '{k['big']}' cỡ {k['size']} -> {size} cho vừa khung")
+            rep.add(f"R3 '{k['big']}' size {k['size']} -> {size} to fit the frame")
         hb = header_at(t0, t1)
         fs = faces_at(t0, t1)
         ps = [p for p in pills if overlap(t0, t1, p[0], p[1])]
@@ -1775,13 +1986,13 @@ def place_keywords(kws, T, clip_spans, faces, sections, sec_starts, D, cap_pos, 
                 b0, b1 = kw_box(y, sz, small, ic)
                 reason = None
                 if b0 < hb + 0.01:
-                    reason = "tiêu đề"
+                    reason = "header"
                 elif b1 > SAFE_BOTTOM:
-                    reason = "vùng UI nền tảng (dưới 84%)"
+                    reason = "platform UI zone (below 84%)"
                 elif overlap(b0, b1, c0, c1):
-                    reason = "phụ đề"
+                    reason = "captions"
                 elif any(overlap(b0, b1, f[1], f[3]) for f in fs):
-                    reason = "mặt"
+                    reason = "face"
                 elif any(overlap(b0, b1, p[2], p[3], 0.01) for p in ps):
                     reason = "pill"
                 if reason is None:
@@ -1792,19 +2003,19 @@ def place_keywords(kws, T, clip_spans, faces, sections, sec_starts, D, cap_pos, 
             if found:
                 break
         if not found:
-            rep.add(f"R2 bỏ '{k['big']}': không còn chỗ trống ({', '.join(why_not)})")
+            rep.add(f"R2 dropped '{k['big']}': no free space ({', '.join(why_not)})")
             continue
         y, size = found
         if size != size0:
-            rep.add(f"R2 '{k['big']}' giảm cỡ {size0} -> {size} để lọt khe trống")
+            rep.add(f"R2 '{k['big']}' size {size0} -> {size} to fit a free gap")
         if why_not and "y" in k:
-            rep.add(f"R2 '{k['big']}' dời y {k['y']} -> {y} (vướng {why_not[0].split(':')[1]})")
+            rep.add(f"R2 '{k['big']}' moved y {k['y']} -> {y} (blocked by {why_not[0].split(':')[1]})")
         y = round(y, 4)
         # the emoji goes right of the WIDER of the two lines, so it never covers the small line either
         tw = max(text_w(k["big"], size), text_w(k.get("small") or "", SMALL_SIZE) if k.get("small") else 0)
         group = tw + (icon_w + 0.02 if icon_w else 0)
         if group > fit:
-            rep.add(f"R3 bỏ '{k['big']}': dòng nhỏ '{k.get('small')}' quá dài cho khung")
+            rep.add(f"R3 dropped '{k['big']}': small line '{k.get('small')}' is too wide for the frame")
             continue
         x_text = 0.5 - group / 2 + tw / 2
         x_icon = 0.5 - group / 2 + tw + 0.02 + icon_w / 2
@@ -1830,7 +2041,7 @@ def header_face_check(edl_clips, clips, sections, sec_starts, clip_spans, sw, sh
         if f and f[1] < hb - 0.01:
             e["zoom"] = 1.0
             e.pop("focus", None)
-            rep.add(f"R5 clip {k}: zoom làm tóc/mặt chạm tiêu đề -> bỏ zoom")
+            rep.add(f"R5 clip {k}: zoom pushes hair/face into the header -> no zoom")
 
 
 def thin_sfx(events, rep, gap=0.30):
@@ -1840,7 +2051,7 @@ def thin_sfx(events, rep, gap=0.30):
         if all(abs(ev["at"] - o["at"]) >= gap for o in out):
             out.append(ev)
         else:
-            rep.add(f"R7 bỏ âm {Path(ev['path']).stem} @{ev['at']:.2f}s (quá sát âm khác)")
+            rep.add(f"R7 dropped sound {Path(ev['path']).stem} @{ev['at']:.2f}s (too close to another sound)")
     return sorted(out, key=lambda e: e["at"])
 `````
 
@@ -1924,7 +2135,7 @@ def main(wd):
         for b in texts[i + 1:]:
             if a["at"] < b["at"] + b["duration"] and b["at"] < a["at"] + a["duration"]:
                 if inter(text_box(a), text_box(b)):
-                    fails.append(f"A chữ chồng chữ @{max(a['at'], b['at']):.2f}s: '{a['text']}' x '{b['text']}'")
+                    fails.append(f"A text over text @{max(a['at'], b['at']):.2f}s: '{a['text']}' x '{b['text']}'")
     imgs = [o for o in ov if o.get("type") == "image" and o.get("mode") == "pip"]
     for i, a in enumerate(imgs):
         for b in imgs[i + 1:] + texts:
@@ -1934,19 +2145,19 @@ def main(wd):
                 bb = img_box(b) if b.get("type") == "image" else text_box(b)
                 if inter(img_box(a), bb, -0.004):
                     nb = b.get("text") or Path(b["path"]).stem
-                    fails.append(f"A hình đè chữ/hình @{max(a['at'], b['at']):.2f}s: {Path(a['path']).stem} x '{nb}'")
+                    fails.append(f"A image over text/image @{max(a['at'], b['at']):.2f}s: {Path(a['path']).stem} x '{nb}'")
     for o in texts + imgs:  # R8 platform safe zone
         b = text_box(o) if o.get("type") == "text" else img_box(o)
         if b[3] > layout.SAFE_BOTTOM + 0.005 or b[2] > layout.SAFE_RIGHT + 0.03:
             nm = o.get("text") or Path(o["path"]).stem
-            fails.append(f"A ra ngoài vùng an toàn TikTok/Reels @{o['at']:.2f}s: '{nm}' (đáy {b[3]:.2f}, phải {b[2]:.2f})")
+            fails.append(f"A outside the TikTok/Reels safe zone @{o['at']:.2f}s: '{nm}' (bottom {b[3]:.2f}, right {b[2]:.2f})")
     cap = edl.get("captions", {})
     c0, c1 = layout.caption_band(cap.get("position", 0.33))
     for o in texts:
         if o.get("layer") == 4:
             b = text_box(o)
             if b[1] < c1 and c0 < b[3]:
-                fails.append(f"A keyword đè dải phụ đề @{o['at']:.2f}s: '{o['text']}'")
+                fails.append(f"A keyword over the caption band @{o['at']:.2f}s: '{o['text']}'")
 
     # B — text vs real face in the output frames
     face = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
@@ -1959,14 +2170,14 @@ def main(wd):
             continue
         fs = face.detectMultiScale(img, 1.1, 5, minSize=(30, 30))
         if not len(fs):
-            notes.append(f"@{t:.2f}s không thấy mặt (bỏ qua)")
+            notes.append(f"@{t:.2f}s no face found (skipped)")
             continue
         x, y, w, h = max(fs, key=lambda f: f[2] * f[3])
         fb = layout.widen_face(x / 360, y / 640, (x + w) / 360, (y + h) / 640)
         tb = text_box(o) if o.get("type") == "text" else img_box(o)
         if inter(tb, fb):
             name = o.get("text") or Path(o["path"]).stem
-            fails.append(f"B chữ đè mặt @{t:.2f}s: '{name}' (chữ y {tb[1]:.2f}-{tb[3]:.2f}, mặt y {fb[1]:.2f}-{fb[3]:.2f})")
+            fails.append(f"B text over face @{t:.2f}s: '{name}' (text y {tb[1]:.2f}-{tb[3]:.2f}, face y {fb[1]:.2f}-{fb[3]:.2f})")
 
     rep = ["QA " + ("FAIL" if fails else "PASS") + f" — {len(checks)} keyword/pill, {len(texts)} text"] + fails + notes
     (wd / "qa_report.txt").write_text("\n".join(rep), encoding="utf-8")
@@ -2227,21 +2438,21 @@ def amb_heart(d=12.0):
 
 
 SOUNDS = {
-    "whoosh": (whoosh, "chuyển đoạn / flash trắng"), "swoosh": (swoosh_short, "chữ trượt vào, zoom nhanh"),
-    "pop": (pop, "keyword hiện (mặc định)"), "bubble1": (lambda: bubble(450), "pill thứ 1"),
-    "bubble2": (lambda: bubble(560), "pill thứ 2"), "bubble3": (lambda: bubble(700), "pill thứ 3+"),
-    "ding": (ding, "card / số liệu"), "impact": (impact, "mở đầu, tiêu đề lớn, tiết lộ"),
-    "riser": (riser, "dồn lên trước ý quan trọng / tăng trưởng"), "cash": (cash, "tiền, giá, kiếm tiền, tài chính"),
-    "heartbeat": (heartbeat, "sức khỏe, tim, yêu thương, hồi hộp"), "alarm": (alarm, "rủi ro, cảnh báo, nguy hiểm"),
-    "sparkle": (sparkle, "số 1, tuyệt vời, đẹp, ưu tiên, bí mật"), "success": (success, "đúng, xong, an tâm, tham gia"),
-    "fail": (fail, "sai, không, mất, quên"), "question": (question, "câu hỏi, tò mò"),
-    "click": (click, "bấm, chọn"), "tick": (tick, "thời gian, hôm nay, ngay"), "shutter": (shutter, "ảnh, chụp"),
-    "glitch": (glitch, "bất ngờ, sốc, lỗi"), "typing": (type_keys, "gõ, viết, kế hoạch"),
-    "chime": (chime_soft, "gia đình, bình an, nhẹ nhàng"), "thud": (thud, "nặng, nền tảng, chắc chắn"),
-    "amb_rain": (amb_rain, "nền: mưa"), "amb_wind": (amb_wind, "nền: gió, lạnh, sương"),
-    "amb_birds": (amb_birds, "nền: thiên nhiên, vườn, sáng sớm"), "amb_ocean": (amb_ocean, "nền: biển"),
-    "amb_clock": (amb_clock, "nền: đồng hồ tích tắc (chờ đợi, thời gian)"),
-    "amb_heart": (amb_heart, "nền: nhịp tim (hồi hộp, sức khỏe)"),
+    "whoosh": (whoosh, "section change / white flash"), "swoosh": (swoosh_short, "text slides in, fast zoom"),
+    "pop": (pop, "keyword appears (default)"), "bubble1": (lambda: bubble(450), "1st pill"),
+    "bubble2": (lambda: bubble(560), "2nd pill"), "bubble3": (lambda: bubble(700), "3rd+ pill"),
+    "ding": (ding, "card / numbers"), "impact": (impact, "opening, big title, reveal"),
+    "riser": (riser, "build-up before a key point / growth"), "cash": (cash, "money, price, earning, finance"),
+    "heartbeat": (heartbeat, "health, heart, love, suspense"), "alarm": (alarm, "risk, warning, danger"),
+    "sparkle": (sparkle, "number one, great, beautiful, priority, secret"), "success": (success, "correct, done, peace of mind, join"),
+    "fail": (fail, "wrong, no, lost, forget"), "question": (question, "question, curiosity"),
+    "click": (click, "click, choose"), "tick": (tick, "time, today, now"), "shutter": (shutter, "photo, shoot"),
+    "glitch": (glitch, "surprise, shock, error"), "typing": (type_keys, "typing, writing, plan"),
+    "chime": (chime_soft, "family, peace, gentle"), "thud": (thud, "heavy, foundation, solid"),
+    "amb_rain": (amb_rain, "ambience: rain"), "amb_wind": (amb_wind, "ambience: wind, cold, mist"),
+    "amb_birds": (amb_birds, "ambience: nature, garden, early morning"), "amb_ocean": (amb_ocean, "ambience: sea"),
+    "amb_clock": (amb_clock, "ambience: ticking clock (waiting, time)"),
+    "amb_heart": (amb_heart, "ambience: heartbeat (suspense, health)"),
 }
 
 # keyword -> sound. First match wins: emoji table, then words in BIG text, then in small text.
@@ -2381,7 +2592,7 @@ if __name__ == "__main__":
 `````json
 {
  "src": "C:/Users/Admin/Downloads/DSCF8085.MP4",
- "out": "E:/Claude Edit Video/Ca-phe-Honey_9x16.mp4",
+ "out": "E:/AI Builder/Claude Edit Video/Ca-phe-Honey_9x16.mp4",
  "language": "vi",
  "model": "medium",
  "denoise": false,
@@ -2836,262 +3047,284 @@ index 0db4031..28d413b 100644
 ### `vedit/house/KIT_HEADER.md`
 <!-- FILE: vedit/house/KIT_HEADER.md -->
 `````markdown
-# VIDEO SKILLS KIT: cài lại toàn bộ bộ kỹ năng edit video "Clips của Thiên"
+# VIDEO SKILLS KIT: reinstall the complete "Clips của Thiên" (Thien style) video-editing skill set
 
-> **Gửi cho agent (Claude Code, Codex, Cursor…):** đây là file cài đặt. Đọc hết file, rồi **tự làm toàn bộ mục 3**
-> mà không bắt user gõ lệnh. Trả lời user bằng tiếng Việt, ngắn gọn.
-> Các khối `<!-- FILE: … -->` ở cuối file là mã nguồn và tài liệu cần tạo lại **nguyên văn**.
+> **For the agent (Claude Code, Codex, Cursor…):** this is an install file. Read all of it, then **do all of section 3
+> yourself** without asking the user to type commands. **Reply to the user in Vietnamese**, briefly.
+> The `<!-- FILE: … -->` blocks at the end are source code and docs to recreate **verbatim**.
+> Terms used here are defined in the embedded `vedit/house/GLOSSARY.md`.
 >
-> Đóng gói ngày {DATE} từ máy gốc (Windows 10, Claude Code). Kit này tự tạo lại được bằng
+> Packed on {DATE} from the original machine (Windows 10, Claude Code). Regenerate with
 > `python ~/.claude/skills/vedit/house/make_kit.py`.
+>
+> **Licence:** the house files and the Thien style guide are © 2026 Lục Việt Linh, MIT licence
+> (`vedit/house/LICENSE`, embedded below). Third-party skills keep their own licences.
 
-## 1. Kit này gồm gì
+## 1. What the kit contains
 
-| Thành phần | Nguồn | Vai trò |
+| Component | Source | Role |
 |---|---|---|
-| **vedit** (skill gốc) | `https://github.com/onetwothird/vedit` @ `605a3a99ddd138c1a7cab28f20ead216d5a77a6a` | Bộ dựng video bằng EDL và ffmpeg: whisper, cắt, phụ đề ASS, overlay, nhạc |
-| **vedit/house** (tự viết) | nhúng trong file này | Quy trình và style "Clips của Thiên": `pipeline.py`, `layout.py` (chống chữ chồng/đè mặt), `qa.py` (kiểm tra trên khung hình thật), `sfxlib.py` (29 âm thanh tự tổng hợp), `polish.py`, `gfx.py`, `lofi.py`, PLAYBOOK, template, ví dụ |
-| **vedit/styles/thien-talking-head-vn.md** (tự viết) | nhúng | Style guide phân tích từ video mẫu |
-| **vedit-local.patch** (tự viết) | nhúng | Vá `scripts/captions.py`, `edl.py`, `render.py`. Text overlay nhận thêm font/xy/pop/outline/shadow/fade/layer, image overlay nhận xy/pop, transition `whip` có thêm `after_clips` |
-| **effects** | `https://github.com/Vibha-Ramprakash/claude-video-effects` @ `60840acc7e126a5e34068276a23e912ec4c8c34c` | 51 hiệu ứng bám mặt (YuNet + MediaPipe): orbit, spotlight, liquid-glass-graph, lean-in, checklist… |
-| **mrtkeyword** | `https://github.com/Phucanh-MRT/mrtkeyword` @ `6b5da2607dbf4686a9cd52f56d712c079fe33f0c` | Dựng tự động A→Z bằng Remotion, 62 hiệu ứng "keyword", phụ đề, SFX, ảnh bìa, caption |
-| **agent-desktop** | npm `agent-desktop@1.3.1` + skill từ `https://github.com/vercel-labs/agent-desktop` @ `ce2ddf07226346818de2a1c6bae9869cfad142df` | Điều khiển app desktop (CapCut, Explorer, hộp thoại) qua cây accessibility: JSON + ref, không cần ảnh chụp |
+| **vedit** (base skill, MIT, Angelito P. Decatoria III) | `https://github.com/onetwothird/vedit` @ `605a3a99ddd138c1a7cab28f20ead216d5a77a6a` | EDL + ffmpeg video editor: Whisper, cuts, ASS captions, overlays, music |
+| **vedit/house** (own work, MIT, Lục Việt Linh) | embedded in this file | The Thien-style process: `pipeline.py`, `layout.py` (layout guard: no overlapping text / text on faces), `qa.py` (checks real output frames), `sfxlib.py` (29 synthesized sounds), `polish.py`, `gfx.py`, `lofi.py`, PLAYBOOK, GLOSSARY, template, example |
+| **vedit/styles/thien-talking-head-vn.md** (own work, MIT, Lục Việt Linh) | embedded | Style guide analysed from the reference video |
+| **vedit-local.patch** (own work) | embedded | Patches `scripts/captions.py`, `edl.py`, `render.py`: text overlays gain font/xy/pop/outline/shadow/fade/layer, image overlays gain xy/pop, the `whip` transition gains `after_clips` |
+| **effects** | `https://github.com/Vibha-Ramprakash/claude-video-effects` @ `60840acc7e126a5e34068276a23e912ec4c8c34c` | 51 face-tracking effects (YuNet + MediaPipe): orbit, spotlight, liquid-glass-graph, lean-in, checklist… |
+| **mrtkeyword** | `https://github.com/Phucanh-MRT/mrtkeyword` @ `6b5da2607dbf4686a9cd52f56d712c079fe33f0c` | Automatic A→Z editing with Remotion, 62 keyword effects, captions, SFX, cover image, post caption |
+| **agent-desktop** | npm `agent-desktop@1.3.1` + skill from `https://github.com/vercel-labs/agent-desktop` @ `ce2ddf07226346818de2a1c6bae9869cfad142df` | Drives desktop apps (CapCut, Explorer, dialogs) through the accessibility tree: JSON + refs instead of screenshots |
 
-Chỉ clone đúng 4 nguồn trên. Trước khi chạy mã của repo, đọc nhanh để chắc nó không gửi dữ liệu ra ngoài.
-Ở bản đã kiểm, cả 3 repo video chỉ gọi ffmpeg/ffprobe, Whisper, Remotion trên máy; mạng chỉ dùng lúc cài để tải thư viện và model.
+Clone only these four sources. Before running a repo's code, skim it to make sure it sends no data out.
+In the checked versions the three video repos only call ffmpeg/ffprobe, Whisper and Remotion locally; the network is
+used only at install time to download libraries and models.
 
-## 2. Sở thích của user (áp dụng mặc định, không hỏi lại)
+## 2. User preferences (apply by default, do not ask again)
 
-- **Video:** dọc **9:16, 1080×1920, 30fps**, khung luôn bám người nói.
-- **Độ dài:** **1–2 phút** (mục tiêu 90–100 s). Chỉ lấy nội dung hay nhất, kể thành chuyện, mở đầu bằng **hook**.
-- **Dung lượng nhỏ mà vẫn đẹp:** H.264 CRF 21, preset slow, khoảng 6 Mbps.
-- **Tiếng Việt:** whisper `--language vi`, model `large-v3-turbo` (nhanh và đúng hơn `medium` trên CPU). Sửa chính tả phụ đề, nhất là tên riêng.
-- **Duyệt:** **không cần bản nháp**. Agent tự kiểm bằng contact sheet rồi xuất bản cuối luôn.
-- **Thư mục:** thành phẩm vào thư mục OUT riêng (máy gốc: `E:\Claude Edit Video`), đặt tên `<Ten>_9x16.mp4` kèm `.srt`. Không đụng các file khác trong OUT.
-- **Dọn dẹp:** làm xong thì báo đường dẫn, độ dài trước/sau, dung lượng, các phần đã chọn. Có video kết quả + QA PASS thì **tự xoá thư mục làm việc** bằng `pipeline.py done WORK` (không hỏi lại).
-- **Chọn skill trước khi làm (Bước 0 trong PLAYBOOK):** liệt kê skill đang có, chọn **bộ nhỏ nhất** hợp với yêu cầu, báo user 1–2 dòng "dùng gì, không dùng gì", rồi làm luôn.
-  - Không đem mọi skill vào dùng.
-  - Mặc định: chỉ pipeline "Clips của Thiên" (vedit).
-  - `effects`, `mrtkeyword`, `polish.py` (bản `_Motion`), CapCut/`agent-desktop` chỉ dùng khi user yêu cầu hoặc gọi tên.
-- **CapCut:** chỉ dùng khi user yêu cầu. Điều khiển bằng `agent-desktop`, phần không có ref mới dùng computer use (ảnh chụp), vì cách này chậm và tốn token. Không mua mục Pro, bỏ tick đồng bộ cloud, không chia sẻ lên mạng.
+- **Video:** vertical **9:16, 1080×1920, 30 fps**, framing follows the speaker.
+- **Length:** **1–2 min** (target 90–100 s). Only the best content, told as a story, starting with a **hook**.
+- **Small file, still good-looking:** H.264 CRF 21, preset slow, ~6 Mbps.
+- **Vietnamese:** Whisper `--language vi`, model `large-v3-turbo` (faster and more accurate than `medium` on CPU).
+  Fix caption spelling, especially names.
+- **Review:** **no draft review**. The agent checks with contact sheets and exports the final directly.
+- **Folders:** finished videos go to their own OUT folder (original machine: `E:\AI Builder\Claude Edit Video`), named
+  `<Name>_9x16.mp4` with a `.srt`. Never touch other files in OUT.
+- **Clean-up:** when done, report the path, length before/after, file size and what was chosen. Once the final video
+  exists and QA passed, **delete the work folder** with `pipeline.py done WORK` (do not ask).
+- **Choose skills before working (Step 0 in the PLAYBOOK):** list the installed skills, pick the **smallest set** that
+  fits the request, tell the user in 1–2 lines what is used and not used, then start.
+  - Do not bring every skill in.
+  - Default: only the Thien-style pipeline (vedit).
+  - `effects`, `mrtkeyword`, `polish.py` (`_Motion` variant), CapCut/`agent-desktop` only when the user asks or names them.
+- **CapCut:** only when the user asks. Drive it with `agent-desktop`; use screenshot computer use only where there are no
+  refs, because it is slow and token-heavy. Never buy Pro items, untick cloud sync, never share online.
+- **Language:** reply in Vietnamese; docs and code comments are in English.
 
-## 3. Các bước cài (agent tự làm)
+## 3. Install steps (the agent does them)
 
-### 3.0 Chọn thư mục và kiểm tra máy
-- Gọi `SK` là thư mục skills của công cụ:
+### 3.0 Choose folders and check the machine
+- Let `SK` be the agent's skills folder:
   - Claude Code: `~/.claude/skills`;
   - Codex: `~/.agents/skills`;
-  - công cụ khác: một thư mục cố định, rồi trỏ hướng dẫn của công cụ tới các `SKILL.md`.
-- Chọn 3 thư mục, ưu tiên ổ còn nhiều chỗ (cần khoảng 10 GB):
-  - `MODELS` cho model và venv (máy gốc: `E:/vedit-models`);
-  - `WORK` cho file làm việc (máy gốc: `E:/vedit-work`);
-  - `OUT` cho thành phẩm (máy gốc: `E:/Claude Edit Video`).
-  - Không rõ thì hỏi user **một câu**: muốn lưu video thành phẩm ở đâu.
-- Đặt biến môi trường lâu dài (Windows: `setx`; Mac/Linux: `~/.zshrc` hoặc `~/.bashrc`):
+  - other tools: a fixed folder, then point the tool's instructions at each `SKILL.md`.
+- Choose three folders, preferring the drive with the most free space (~10 GB needed):
+  - `MODELS` for models and venvs (original machine: `E:/vedit-models`);
+  - `WORK` for work folders (original machine: `E:/vedit-work`);
+  - `OUT` for finished videos (original machine: `E:/AI Builder/Claude Edit Video`).
+  - If unclear, ask the user **one question**: where should finished videos be saved.
+- Set persistent environment variables (Windows: `setx`; Mac/Linux: `~/.zshrc` or `~/.bashrc`):
   `VEDIT_MODELS=MODELS`, `VEDIT_WORK=WORK`, `VEDIT_OUT=OUT`, `PYTHONUTF8=1`.
-  - Nếu ổ hệ thống đầy, khi chạy lệnh nặng đặt thêm `TMP=TEMP=WORK/tmp`, `HF_HOME=MODELS/hf`, `PIP_CACHE_DIR=MODELS/pip-cache`, `npm_config_cache=MODELS/npm-cache`.
-  - Emoji trên Mac/Linux: đặt `VEDIT_EMOJI_FONT` (Mac: `/System/Library/Fonts/Apple Color Emoji.ttc`).
-- Phần mềm cần có (thiếu thì tự cài):
+  - If the system drive is full, also set for heavy commands `TMP=TEMP=WORK/tmp`, `HF_HOME=MODELS/hf`,
+    `PIP_CACHE_DIR=MODELS/pip-cache`, `npm_config_cache=MODELS/npm-cache`.
+  - Emoji on Mac/Linux: set `VEDIT_EMOJI_FONT` (Mac: `/System/Library/Fonts/Apple Color Emoji.ttc`).
+- Required software (install if missing):
   - Windows: `winget install Gyan.FFmpeg Git.Git Python.Python.3.11 OpenJS.NodeJS.LTS`;
   - Mac: `brew install ffmpeg git python@3.11 node`.
-  - Cần Python ≥ 3.10 và Node ≥ 18. Node chỉ dùng cho mrtkeyword.
+  - Python ≥ 3.10 and Node ≥ 18 (Node is for mrtkeyword and YouTube downloads).
 
 ### 3.1 vedit + house style
 ```bash
 git clone https://github.com/onetwothird/vedit.git "$SK/vedit"
 cd "$SK/vedit" && git checkout 605a3a99ddd138c1a7cab28f20ead216d5a77a6a
-python -m pip install -e ".[all]"        # hoặc: python -m pip install -r requirements.txt
-python -m pip install "yt-dlp[default]"   # nhận link YouTube/TikTok/Facebook (pipeline.py fetch; cần Node.js cho YouTube)
+python -m pip install -e ".[all]"        # or: python -m pip install -r requirements.txt
+python -m pip install "yt-dlp[default]"   # YouTube/TikTok/Facebook links (pipeline.py fetch; YouTube needs Node.js)
 ```
-1. Tách mọi khối `<!-- FILE: vedit/... -->` ở cuối file này ra `"$SK/vedit/..."`, giữ nguyên văn. Có thể dùng script tách ở mục 5.
-2. Áp bản vá trong thư mục vedit:
-   - chạy `git apply house/vedit-local.patch`;
-   - lưu bản đã vá: `mkdir -p house/patched && cp scripts/{captions,edl,render}.py house/patched/`.
-   - Nếu `git apply` lỗi vì repo đã đổi: đọc patch và sửa tay. Patch ngắn, mỗi hunk có ghi ý định.
-3. Chèn đoạn sau vào `"$SK/vedit/SKILL.md"`, ngay dưới đoạn mở đầu (trước "## Pick the workflow"):
-   > **House style (this user):** for Vietnamese talking-head videos, follow `SKILL/styles/thien-talking-head-vn.md` (tight jump cuts with alternating zoom, Anton yellow section headers, center keyword pop-ups with icons, Montserrat white captions with yellow active word, infographic for numbers, quiet lo-fi + pop/whoosh SFX). Read it before editing; analyze with `--language vi`. **Workflow for this user's videos: follow `SKILL/house/PLAYBOOK.md`** (one `project.json` per video, run by `house/pipeline.py`: new → analyze → plan → all → check).
-4. Tải trước model whisper:
+1. Extract every `<!-- FILE: vedit/... -->` block at the end of this file to `"$SK/vedit/..."`, verbatim. The
+   extraction script is in section 5.
+2. Apply the patch inside the vedit folder:
+   - run `git apply house/vedit-local.patch`;
+   - keep the patched copies: `mkdir -p house/patched && cp scripts/{captions,edl,render}.py house/patched/`.
+   - If `git apply` fails because the repo changed: read the patch and apply it by hand. It is short; each hunk states its intent.
+3. Insert this paragraph into `"$SK/vedit/SKILL.md"`, just below the intro (before "## Pick the workflow"):
+   > **House style (this user):** for Vietnamese talking-head videos, follow `SKILL/styles/thien-talking-head-vn.md` (tight jump cuts with alternating zoom, Anton yellow section headers, center keyword pop-ups with icons, Montserrat white captions with yellow active word, infographic for numbers, quiet lo-fi + pop/whoosh SFX). Read it before editing; analyze with `--language vi`. **Workflow for this user's videos: follow `SKILL/house/PLAYBOOK.md`** (one `project.json` per video, run by `house/pipeline.py`: new → analyze → plan → all → check → done). Terms: `SKILL/house/GLOSSARY.md`.
+4. Download the Whisper model in advance:
    ```bash
    python "$SK/vedit/scripts/vedit.py" doctor
-   python -c "from faster_whisper import WhisperModel; WhisperModel('medium', device='cpu', compute_type='int8')"
+   python -c "from faster_whisper import WhisperModel; WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')"
    ```
-   Lệnh thứ hai chạy với `HF_HOME=MODELS/hf`.
-5. Mở `house/PLAYBOOK.md`, sửa mục "Lưu ý máy này" theo máy mới (ổ đĩa, thư mục, GPU).
+   Run the second command with `HF_HOME=MODELS/hf`. (If mrtkeyword is installed, its copy can be linked instead.)
+5. Open `house/PLAYBOOK.md` and update the "This machine" section for the new machine (drives, folders, GPU).
 
 ### 3.2 effects
 ```bash
 git clone https://github.com/Vibha-Ramprakash/claude-video-effects.git "$SK/effects"
 cd "$SK/effects" && git checkout 60840acc7e126a5e34068276a23e912ec4c8c34c && rm -rf .git
 ```
-- **Mac/Linux:** chạy `bash scripts/setup.sh`, chờ in ra `READY`.
+- **Mac/Linux:** run `bash scripts/setup.sh` and wait for `READY`.
 - **Windows:**
   ```bash
   python -m venv MODELS/effects-venv
   MODELS/effects-venv/Scripts/python -m pip install -r requirements.txt
   ```
-  Sau đó tạo junction: `mklink /J "%SK%\effects\.venv" "MODELS\effects-venv"`.
-- Chèn vào đầu `SKILL.md` của effects (ngay dưới tiêu đề) một mục "## This machine — read first". Mục này ghi:
-  - **chỉ dùng skill này khi Bước 0 trong PLAYBOOK chọn nó** (user gọi tên hoặc yêu cầu đúng loại việc), không tự thêm vào mọi video;
-  - đường dẫn python của venv; venv đã cài nên đừng chạy lại setup.sh;
-  - luôn `export PYTHONUTF8=1` (Windows báo lỗi cp1252 nếu thiếu);
-  - lấy thời điểm từng từ bằng transcript của vedit (`vi`/`medium`) thay vì `words.py`;
-  - **áp effects lên bản cắt sạch chưa in chữ**, chỉ 2–4 hiệu ứng cho mỗi video 1–2 phút;
-  - quy tắc chung xem `vedit/house/PLAYBOOK.md`.
+  Then create a junction: `mklink /J "%SK%\effects\.venv" "MODELS\effects-venv"`.
+- Insert a "## This machine — read first" section at the top of effects' `SKILL.md` (just below the title) saying:
+  - **use this skill only when Step 0 in the PLAYBOOK selects it** (the user names it or asks for that kind of job); never add it to every video;
+  - the venv's python path; the venv is installed, so do not re-run setup.sh;
+  - always `export PYTHONUTF8=1` (Windows raises cp1252 errors without it);
+  - take word timings from vedit's transcript (`vi`/`large-v3-turbo`) instead of `words.py`;
+  - **apply effects to the clean cut without text**, only 2–4 effects per 1–2 min video;
+  - general rules: `vedit/house/PLAYBOOK.md`.
 
 ### 3.3 mrtkeyword
 ```bash
 git clone https://github.com/Phucanh-MRT/mrtkeyword.git MODELS/mrtkeyword-pkg
 cd MODELS/mrtkeyword-pkg && git checkout 6b5da2607dbf4686a9cd52f56d712c079fe33f0c
 ```
-- **Windows, ổ hệ thống còn nhiều chỗ:** chạy `CAI-DAT.bat`. File này tự cài và tự gắn skill vào Claude Code lẫn Codex.
-- **Ổ hệ thống đầy, hoặc Mac:** làm tay như máy gốc. `SKM = MODELS/mrtkeyword-pkg/mrtkeyword`.
-  1. Tạo venv và cài thư viện:
+- **Windows with a roomy system drive:** run `CAI-DAT.bat` (Vietnamese for "install"). It installs and links the skill
+  into Claude Code and Codex.
+- **Full system drive, or Mac:** do it by hand as on the original machine. `SKM = MODELS/mrtkeyword-pkg/mrtkeyword`.
+  1. Create the venv and install libraries:
      ```bash
      python -m venv SKM/tools/.venv
      SKM/tools/.venv/Scripts/python -m pip install faster-whisper soundfile numpy "opencv-python-headless<5"
      ```
-     Mac dùng đường dẫn `bin/python` thay cho `Scripts/python`.
-  2. Cài torch:
-     - không có GPU, hoặc GPU đời cũ như GTX 10xx: `pip install torch --index-url https://download.pytorch.org/whl/cpu`;
-     - có NVIDIA đời mới: dùng index `cu126`.
-  3. Tải model tách người: tải `https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.torchscript` về `SKM/tools/models/rvm/`.
-  4. Tải Whisper: chạy `WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')` với `HF_HOME=SKM/tools/models/hf`.
-  5. Cài Remotion: trong `SKM/template` chạy `npm install --no-audit --no-fund`, rồi `npx remotion browser ensure`.
-  6. Gắn skill:
+     On Mac use `bin/python` instead of `Scripts/python`.
+  2. Install torch:
+     - no GPU, or an old GPU such as GTX 10xx: `pip install torch --index-url https://download.pytorch.org/whl/cpu`;
+     - a recent NVIDIA GPU: use the `cu126` index.
+  3. Person-matting model: download `https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.torchscript` to `SKM/tools/models/rvm/`.
+  4. Whisper: run `WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')` with `HF_HOME=SKM/tools/models/hf`.
+  5. Remotion: in `SKM/template` run `npm install --no-audit --no-fund`, then `npx remotion browser ensure`.
+  6. Link the skill:
      - Windows: `mklink /J "%SK%\mrtkeyword" "SKM"`;
      - Mac: `ln -s SKM "$SK/mrtkeyword"`.
-- Chèn vào `SKM/SKILL.md`, ngay trước "## Quy trình", mục "## Máy này — đọc trước" với các ý sau:
-  - **chỉ dùng skill này khi Bước 0 trong PLAYBOOK chọn nó** (user gọi tên hoặc yêu cầu đúng loại việc), không tự thêm vào mọi video;
-  - Đường dẫn gói, và ghi rõ đừng chạy lại `CAI-DAT.bat` nếu đã cài tay.
-  - Biến env khi chạy: `PYTHONUTF8`, `TMP`, `npm_config_cache`.
-  - Thư mục: dự án ở `OUT = WORK`; thành phẩm chép vào `OUT/<Ten>_9x16_MRT.mp4` cùng `_cover.png` và `_caption.md`.
-  - Tốc độ đo được trên CPU: nghe lời khoảng 4 phút cho 25 s đầu (kể cả nạp model); render khoảng 7× thời lượng video.
-  - Chọn đoạn hay: skill **không tự chọn**. Agent đọc transcript, chọn đoạn hay để ra 1–2 phút, rồi bỏ phần còn lại bằng `prep_input.py --remove-words a-b,c-d`. Cách khác: cắt bản 9:16 sạch bằng vedit rồi chạy với `--no-cut`.
-  - Quy tắc chung xem `vedit/house/PLAYBOOK.md`.
+- Insert into `SKM/SKILL.md`, just before "## Quy trình" (Workflow), a section "## This machine — read first" with:
+  - **use this skill only when Step 0 in the PLAYBOOK selects it** (the user names it or asks for that kind of job); never add it to every video;
+  - the package path, and that `CAI-DAT.bat` must not be re-run after a manual install;
+  - env vars when running: `PYTHONUTF8`, `TMP`, `npm_config_cache`;
+  - folders: projects in WORK; finished files copied to `OUT/<Name>_9x16_MRT.mp4` with `_cover.png` and `_caption.md`;
+  - measured CPU speed: transcription ~4 min for the first 25 s (model load included); render ~7× the video length;
+  - choosing the best parts: the skill **does not choose**. The agent reads the transcript, picks parts for 1–2 min and
+    removes the rest with `prep_input.py --remove-words a-b,c-d`. Alternative: cut a clean 9:16 with vedit and run with `--no-cut`;
+  - general rules: `vedit/house/PLAYBOOK.md`.
 
-### 3.4 agent-desktop (điều khiển CapCut và app desktop)
+### 3.4 agent-desktop (driving CapCut and desktop apps)
 ```bash
 mkdir -p MODELS/agent-desktop && cd MODELS/agent-desktop && npm install --no-audit --no-fund agent-desktop@1.3.1
 ```
-- Gói npm chứa sẵn file chạy cho mọi hệ điều hành, kèm file `.sha256`. Script postinstall chỉ tải từ GitHub release của vercel-labs và có kiểm checksum.
+- The npm package ships binaries for every OS with `.sha256` files. The postinstall script only downloads from the
+  vercel-labs GitHub release and verifies checksums.
 - Windows:
-  - chép `node_modules/agent-desktop/bin/agent-desktop-win32-x64.exe` thành `MODELS/agent-desktop/agent-desktop.exe`, kiểm sha256 khớp file `.sha256`;
-  - không cần cấp quyền.
+  - copy `node_modules/agent-desktop/bin/agent-desktop-win32-x64.exe` to `MODELS/agent-desktop/agent-desktop.exe` and
+    check the sha256 against the `.sha256` file;
+  - no permission grant needed.
 - Mac:
-  - dùng `node_modules/.bin/agent-desktop`, hoặc `brew install agent-desktop`;
-  - chạy `agent-desktop permissions --guide` để cấp quyền Accessibility (user tự bấm cấp).
-- Lấy skill:
+  - use `node_modules/.bin/agent-desktop`, or `brew install agent-desktop`;
+  - run `agent-desktop permissions --guide` to grant Accessibility (the user clicks the grant).
+- Get the skill:
   ```bash
   git clone --depth 1 https://github.com/vercel-labs/agent-desktop.git TMP/ad
   cd TMP/ad && git fetch --depth 1 origin ce2ddf07226346818de2a1c6bae9869cfad142df && git checkout ce2ddf07226346818de2a1c6bae9869cfad142df
   ```
-  Chép `skills/agent-desktop` và skill nền tảng (`skills/agent-desktop-windows`, `-macos` hoặc `-linux`) vào `$SK/`.
-  Cách khác: `agent-desktop skills get desktop` và `skills get platform` in ra hướng dẫn đúng phiên bản.
-- Chèn vào đầu `$SK/agent-desktop/SKILL.md` mục "## This machine — read first" với các ý:
-  - **chỉ dùng skill này khi Bước 0 trong PLAYBOOK chọn nó** (user gọi tên hoặc yêu cầu đúng loại việc), không tự thêm vào mọi video;
-  - đường dẫn file chạy;
-  - mặc định headless; `type`, `right-click`, `double-click` cần `--headed`, nên ưu tiên `set-value`;
-  - cửa sổ đang thu nhỏ thì chạy `restore` trước;
-  - app Electron/CEF thì thêm `--timeout-ms`; riêng CapCut 9.9 không mở cây UIA, nên agent-desktop chỉ dùng để launch/restore, còn bên trong CapCut dùng computer use;
-  - **ưu tiên agent-desktop hơn computer use bằng ảnh** cho CapCut và hộp thoại. Phần timeline/canvas không có ref thì mới dùng ảnh chụp.
-- Kiểm tra: chạy `agent-desktop status` và `agent-desktop list-windows`.
+  Copy `skills/agent-desktop` and the platform skill (`skills/agent-desktop-windows`, `-macos` or `-linux`) into `$SK/`.
+  Alternative: `agent-desktop skills get desktop` and `skills get platform` print the matching guides.
+- Insert a "## This machine — read first" section at the top of `$SK/agent-desktop/SKILL.md` with:
+  - **use this skill only when Step 0 in the PLAYBOOK selects it** (the user names it or asks for that kind of job); never add it to every video;
+  - the binary path;
+  - headless by default; `type`, `right-click`, `double-click` need `--headed`, so prefer `set-value`;
+  - a minimised window needs `restore` first;
+  - Electron/CEF apps need `--timeout-ms`; CapCut 9.9 exposes no UIA tree, so agent-desktop only launches/restores/closes
+    it and work inside CapCut uses computer use;
+  - **prefer agent-desktop over screenshot computer use** for CapCut and dialogs; use screenshots only for timeline/canvas parts without refs.
+- Check: `agent-desktop status` and `agent-desktop list-windows`.
 
-### 3.4b fast-anything (tăng tốc dự án code; không bắt buộc cho video)
-- Repo github.com/EL4CTEO/fast-anything, commit `c3e3dc5b5530ae158509b1208bafce6bc8d97643`, CLI v0.9.0.
-- Cài CLI: trong `E:/dev-tools/fast-anything` chạy `npm i @el4cteo/fast-anything@0.9.0`.
-- Chép `skills/fast-anything/SKILL.md` vào `~/.claude/skills/fast-anything/`, rồi thêm mục "This machine" ghi đường dẫn exe.
-- Rust chỉ cài khi thật sự cần port (hỏi user trước). Cài lên E: với toolchain GNU.
-- Phương pháp:
-  1. `scan` với tải thật;
-  2. sửa rẻ trước (numpy, scipy, cache…);
-  3. chứng minh kết quả giống hệt bằng cách chạy lại các lần gọi đã ghi;
-  4. báo trước/sau cho toàn app.
+### 3.4b fast-anything (speeding up code projects; optional for video)
+- Repo github.com/EL4CTEO/fast-anything, commit `53161c9c9351e90c8fff2fcd8eb2bc31b0b79ef0`, CLI v0.9.0 (newest on npm at packing time).
+- Install the CLI: in `E:/dev-tools/fast-anything` run `npm i @el4cteo/fast-anything@0.9.0`.
+- Copy `skills/fast-anything/SKILL.md` to `~/.claude/skills/fast-anything/` and add a "This machine" section with the
+  exe path and "use proactively in any project when something is slow".
+- Install Rust only when a port is really needed (ask the user first). Install it on E: with the GNU toolchain.
+- Method:
+  1. `scan` with a real workload;
+  2. cheapest fix first (numpy, scipy, caching…);
+  3. prove identical output by replaying recorded calls;
+  4. report before/after for the whole app.
 
-### 3.5 Ghi nhớ
-- Lưu sở thích ở mục 2 vào bộ nhớ lâu dài của công cụ:
-  - Claude Code: memory hoặc CLAUDE.md;
+### 3.5 Memory
+- Save the preferences in section 2 to the tool's long-term memory:
+  - Claude Code: memory or CLAUDE.md;
   - Codex: AGENTS.md.
-- Ghi kèm một dòng: "Edit video → đọc `~/.claude/skills/vedit/house/PLAYBOOK.md` trước, làm Bước 0 (chọn skill phù hợp, không dùng hết)."
+- Add one line: "Video editing → read `~/.claude/skills/vedit/house/PLAYBOOK.md` first and do Step 0 (choose the
+  fitting skills, not all of them)."
 
-### 3.6 Kiểm tra rồi báo user
-1. `python "$SK/vedit/house/pipeline.py"` in ra phần hướng dẫn.
-2. `python "$SK/vedit/house/polish.py" -h` chạy được; `python "$SK/vedit/house/sfxlib.py" --list` in ra 29 âm.
-   Font khác máy gốc thì chạy lại phép hiệu chỉnh libass (mô tả đầu `layout.py`) và sửa `ASS_EM / GLYPH_DY / GLYPH_HALF` nếu lệch.
-3. Kiểm tra effects: `PYTHONUTF8=1 <venv python> "$SK/effects/scripts/fx.py" --help`.
-4. Kiểm tra mrtkeyword: `<venv python> SKM/scripts/suggest.py -h`.
-5. Có video mẫu thì chạy thử 10–20 s mỗi skill, rồi báo user đường dẫn kết quả.
-6. Báo user: đã cài gì, ở đâu, chiếm bao nhiêu dung lượng, và lệnh nào còn lỗi (nếu có).
+### 3.6 Verify, then report to the user
+1. `python "$SK/vedit/house/pipeline.py"` prints its help.
+2. `python "$SK/vedit/house/polish.py" -h` runs; `python "$SK/vedit/house/sfxlib.py" --list` prints 29 sounds.
+   If the fonts differ from the original machine, re-run the libass calibration (described at the top of `layout.py`)
+   and adjust `ASS_EM / GLYPH_DY / GLYPH_HALF` if needed.
+3. effects: `PYTHONUTF8=1 <venv python> "$SK/effects/scripts/fx.py" --help`.
+4. mrtkeyword: `<venv python> SKM/scripts/suggest.py -h`.
+5. If a sample video is available, run 10–20 s through each skill and give the user the output paths.
+6. Tell the user (in Vietnamese): what was installed, where, how much disk it uses, and any command that still fails.
 
-## 4. Tóm tắt kỹ năng (đọc nhanh; chi tiết nằm trong PLAYBOOK và style guide bên dưới)
+## 4. Skill summary (quick read; details in the PLAYBOOK and style guide below)
 
-### 4.0 Chọn skill trước
-Xem bảng "Bước 0" ở đầu PLAYBOOK (nhúng bên dưới). Mỗi việc chỉ dùng skill cần thiết.
+### 4.0 Choose skills first
+See the "Step 0" table at the top of the PLAYBOOK (embedded below). Use only the skills each job needs.
 
-### 4.1 Quy trình mặc định cho một video quay người nói
-Chạy với `pipeline.py` theo thứ tự `new → analyze → (viết project.json) → plan → all (tự chạy qa) → check`:
-- Đọc hết transcript, chọn `ranges` theo thứ tự kể chuyện, hook đặt lên đầu, tổng khoảng 90–100 s.
-- Chia video thành `sections` (header vàng); khoảng 4–5 s lại có một `keywords`; dùng `pills` khi người nói liệt kê; dùng `cards` cho số liệu.
-- Clip nào ghi `NO FACE` thì xem frame rồi điền `crop`; cảnh cận tay bị mờ thì thêm vào `no_zoom`.
-- `plan` tự cắt tiếng ậm ừ (ờ, ừm, à đứng riêng, từ lặp) và khoảng lặng trên 0,25 s; từ cần bỏ thêm thì ghi vào `drop`.
-- `build` chạy layout guard R1–R8:
-  - mỗi lúc chỉ 1 keyword;
-  - không đè tiêu đề, phụ đề, pills hay mặt;
-  - vừa 80% bề ngang;
-  - chừa 16% đáy cho UI TikTok;
-  - âm thanh cách nhau ≥ 0,3 s.
-  Kết quả ghi ở `layout_report.txt`.
-- Mỗi keyword tự có âm minh họa theo nghĩa (tiền → cash, sức khỏe → heartbeat, rủi ro → alarm…). Âm nền ngoại cảnh khai báo trong `ambience`.
-- `qa` phải ra PASS, sau đó xem contact sheet bằng mắt: mặt không bị cắt, phụ đề đúng chính tả.
+### 4.1 Default process for one talking-head video
+Run `pipeline.py` in the order `new → analyze → (write project.json) → plan → all (runs qa) → check → done`:
+- Read the whole transcript, choose `ranges` in story order with the hook first, ~90–100 s in total.
+- Split into `sections` (yellow headers); one `keywords` entry every ~4–5 s; `pills` for spoken lists; `cards` for numbers.
+- For clips marked `NO FACE`, look at the frame and set `crop`; blurry hand close-ups go into `no_zoom`.
+- `plan` removes fillers (ờ, ừm, a lone "à", stutters) and pauses over 0.25 s; extra words to remove go in `drop`.
+- `build` runs the layout guard R1–R8:
+  - one keyword at a time;
+  - nothing over the header, captions, pills or face;
+  - fits 80 % of the width;
+  - keeps the bottom 16 % free for TikTok UI;
+  - sounds ≥ 0.3 s apart.
+  Results in `layout_report.txt`.
+- Each keyword gets a meaning SFX automatically (money → cash, health → heartbeat, risk → alarm…). Ambience is declared in `ambience`.
+- `qa` must PASS, then check the contact sheet by eye: face not cut, captions spelled right. Then `done` deletes the work folder.
 
-### 4.2 Thứ tự khi user muốn nhiều hiệu ứng
-1. Cắt bản 9:16 sạch, chưa có chữ.
-2. Thêm hiệu ứng bằng **effects** (2–4 cái).
-3. Dùng vedit thêm header, keyword, phụ đề, nhạc.
-4. Nếu user muốn: chạy `polish.py` để ra bản `_Motion`: whip ở chuyển đoạn, push-in chậm, rung khi keyword hiện, thanh tiến trình.
+### 4.2 Order when the user wants many effects
+1. Cut a clean 9:16 version without text.
+2. Add effects with **effects** (2–4).
+3. Add header, keywords, captions and music with vedit.
+4. If the user wants: `polish.py` for the `_Motion` version: whip at section changes, slow push-in, shake on keywords, progress bar.
 
-### 4.2b Video dài / link → nhiều short (phương pháp học từ AutoClip)
-- Link thì chạy `pipeline.py fetch URL Ten`.
-- Đọc transcript và làm theo 4 bước:
-  1. dàn ý phủ kín nội dung;
-  2. cắt mốc ở ranh giới tự nhiên (20–60 s mỗi short);
-  3. chấm điểm 0–1 theo 4 tiêu chí: giá trị thông tin, cảm xúc, khả năng lan truyền, trọn vẹn;
-  4. chọn 3–5 đoạn điểm cao nhất, mỗi đoạn là một project.
-- Mỗi short kèm `_publish.md`: tiêu đề bám nội dung, không giật tít, ≤ 60 ký tự; caption và hashtag; ảnh bìa.
-- App AutoClip chỉ cài khi user muốn tự bấm giao diện và có API key: `claude mcp add autoclip -- uvx autoclip-mcp`.
+### 4.2b Long video / link → several shorts (method learned from AutoClip)
+- For a link run `pipeline.py fetch URL Name`.
+- Read the transcript and follow 4 steps:
+  1. an outline that covers all content;
+  2. cut points at natural boundaries (20–60 s per short);
+  3. score 0–1 on four criteria: information value, emotion, shareability, completeness;
+  4. take the 3–5 best segments, one project each.
+- Each short gets `_publish.md`: faithful, non-clickbait titles ≤ 60 characters; caption and hashtags; thumbnail.
+- Install the AutoClip app only if the user wants its GUI and has an API key: `claude mcp add autoclip -- uvx autoclip-mcp`.
 
-### 4.3 Dùng mrtkeyword thay thế
-Dùng khi user muốn kiểu "TikTok keyword" (nền cam, Montserrat Black), hoặc chỉ có file giọng đọc. Không trộn chữ của hai hệ style trong cùng một video.
+### 4.3 mrtkeyword as the alternative
+Use it when the user wants the "TikTok keyword" look (orange background, Montserrat Black) or has only a voice file.
+Never mix the two text systems in one video.
 
-### 4.4 Thông số style Thiên
-| Thành phần | Thông số |
+### 4.4 Thien style values
+| Element | Value |
 |---|---|
-| Header | Anton 150, vàng `#FFD400` |
-| Keyword | Anton 215 (layout tự giảm nếu thiếu chỗ), vàng; xanh `#1E90FF` cho ý trái ngược; emoji 3D bên phải; ngay dưới phụ đề |
-| Phụ đề | Montserrat ExtraBold, trắng, từ đang nói tô vàng, 2–3 từ mỗi lần |
-| Zoom xen kẽ | 1.0 ↔ 1.15 |
-| Chuyển đoạn | flash trắng + whoosh + impact trầm |
-| SFX keyword | âm theo nghĩa (sfxlib), pill = bubble cao dần |
-| Nhịp | khoảng lặng ≤ 0,25 s, cắt ậm ừ |
-| Nhạc nền | lo-fi tự tổng hợp, volume 0.09, có ducking |
-| Màu | contrast 1.06, saturation 1.12 |
-| Âm lượng | −14 LUFS |
+| Header | Anton 150, yellow `#FFD400` |
+| Keyword | Anton 215 (the guard shrinks it if needed), yellow; blue `#1E90FF` for contrast; 3D emoji on the right; just below the captions |
+| Captions | Montserrat ExtraBold, white, spoken word in yellow, 2–3 words at a time |
+| Alternating zoom | 1.0 ↔ 1.15 |
+| Section change | white flash + whoosh + low impact |
+| Keyword SFX | meaning SFX (sfxlib); pills = rising bubbles |
+| Pacing | pauses ≤ 0.25 s, fillers removed |
+| Music | synthesized lo-fi, volume 0.09, ducking |
+| Colour | contrast 1.06, saturation 1.12 |
+| Loudness | −14 LUFS |
 
-## 5. Script tách file (agent chạy sau khi lưu file .md này xuống máy)
+## 5. File extraction script (run after saving this .md on the new machine)
 ```python
 import re, sys, pathlib
 md = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-root = pathlib.Path(sys.argv[2]).expanduser()          # = SK (thư mục skills)
+root = pathlib.Path(sys.argv[2]).expanduser()          # = SK (skills folder)
 for path, body in re.findall(r"(?m)^<!-- FILE: ([^\n]+?) -->\n`{5}[a-z]*\n(.*?)\n`{5}$", md, re.S):
     dst = root / path
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(body + "\n", encoding="utf-8")
     print("wrote", dst)
 ```
-Lưu script thành `extract.py` rồi chạy `python extract.py VIDEO-SKILLS-KIT.md ~/.claude/skills` **sau** khi clone vedit ở bước 3.1.
+Save it as `extract.py` and run `python extract.py VIDEO-SKILLS-KIT.md ~/.claude/skills` **after** cloning vedit in step 3.1.
 
 ---
 
-## 6. File nhúng (tạo lại nguyên văn)
+## 6. Embedded files (recreate verbatim)
 `````
 
 
@@ -3114,6 +3347,8 @@ HOUSE = Path(__file__).resolve().parent
 SKILLS = HOUSE.parents[1]  # ~/.claude/skills
 FILES = [  # (path under the skills folder, fence language)
     ("vedit/house/PLAYBOOK.md", "markdown"),
+    ("vedit/house/GLOSSARY.md", "markdown"),
+    ("vedit/house/LICENSE", "text"),
     ("vedit/styles/thien-talking-head-vn.md", "markdown"),
     ("vedit/house/pipeline.py", "python"),
     ("vedit/house/polish.py", "python"),
@@ -3131,7 +3366,7 @@ FILES = [  # (path under the skills folder, fence language)
 
 
 def main():
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(os.environ.get("VEDIT_OUT", "E:/Claude Edit Video")) / "VIDEO-SKILLS-KIT.md")
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(os.environ.get("VEDIT_OUT", "E:/AI Builder/Claude Edit Video")) / "VIDEO-SKILLS-KIT.md")
     head = (HOUSE / "KIT_HEADER.md").read_text(encoding="utf-8").replace("{DATE}", datetime.date.today().isoformat())
     parts = [head]
     for rel, lang in FILES:
